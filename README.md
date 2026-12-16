@@ -1,15 +1,118 @@
 # Nyaya AI
 
-Turns an FIR and case facts into a review-ready bail petition (regular or anticipatory)
-with every statutory citation verified against a curated knowledge base.
+**An AI assistant that turns an FIR into a review-ready bail petition, with every statutory citation checked before a lawyer sees it.**
 
-Status: v0.1 in development. See `docs/ARCHITECTURE.md`.
+> Status: early development (v0.1). The design is complete and the first deterministic components are built and tested. The LLM pipeline, retrieval and UI are in progress. See [Status](#status) for exactly what exists today.
 
-## Dev
+---
+
+## The problem
+
+When someone is arrested, or fears arrest, in India, their lawyer has to file a bail petition quickly. Drafting one by hand means reading the FIR, pulling out the facts, working out which sections of which law apply, finding supporting provisions and judgments, and writing it all up in the court's format. It is repetitive, time-pressured work, and mistakes carry real consequences for the client.
+
+Two things make this harder to automate than it looks.
+
+**1. India changed its criminal laws on 1 July 2024.**
+The Indian Penal Code, Code of Criminal Procedure and Evidence Act were replaced by the Bharatiya Nyaya Sanhita (BNS), Bharatiya Nagarik Suraksha Sanhita (BNSS) and Bharatiya Sakshya Adhiniyam (BSA). For example, the anticipatory bail provision moved from CrPC section 438 to BNSS section 482. Which code applies depends on dates, and an FIR can mix old and new. Citing the wrong code in a court document is an error a lawyer cannot afford, and general-purpose AI tools frequently get this wrong.
+
+**2. Language models invent citations.**
+A model asked to write a legal document will happily produce a section number or a case name that sounds right and does not exist. In legal work a single fabricated citation can damage a lawyer's credibility with the court.
+
+Lawyers also told us the tools they have tried feel overwhelming: too many panels and options for a task they want to finish in minutes.
+
+## The idea
+
+Use AI for what it is good at (reading messy documents, drafting prose) and use ordinary, testable code for everything where the law is certain. Never let the model decide which law applies or whether a citation is real.
+
+- **Grounded.** Every provision in a draft must come from a verified legal knowledge base, not from the model's memory.
+- **Rules where law is certain.** The choice between old and new law is made by a deterministic rule, not a prompt.
+- **Ask, don't guess.** If the FIR does not state a fact (say, the date of the offence), the system asks the lawyer. It does not fill the gap.
+- **The lawyer stays in control.** Two human checkpoints: confirm the extracted facts, then review the draft. The output is an editable Word file. Nothing is ever filed automatically.
+- **Measurable.** Every stage is traced and scored against cases reviewed by a practising advocate, so a bad draft can be traced to the stage that caused it.
+
+## What the user sees
+
+A single, chat-style conversation, deliberately as simple as ChatGPT or Claude.
+
+1. Choose regular or anticipatory bail and upload the FIR.
+2. The assistant replies with a short card of the extracted facts, each with its page reference. Anything missing is highlighted with a field to fill in. One button: *Confirm facts*.
+3. It tells you which law it applied and why, then opens the draft beside the chat.
+4. Verified citations are marked. Claims the FIR does not support are highlighted for the lawyer to confirm.
+5. Ask for changes in plain language ("add a ground that he will cooperate"). Each change becomes a new version and is re-verified.
+6. Download Word.
+
+A clickable mock (sample data only) is here: <https://claude.ai/artifact/X1gjd15biJSNd8XEGHdiNa>. Design rationale: [ADR 0003](docs/adr/0003-chat-first-ui.md).
+
+## How it works
+
+```mermaid
+flowchart LR
+  A[Extract facts<br/>LLM] --> B[Resolve law version<br/>RULES]
+  B --> C{{Confirm facts<br/>lawyer}}
+  C --> D[Retrieve law<br/>hybrid search]
+  D --> E[Bail grounds<br/>LLM + tools]
+  E --> F[Draft petition<br/>LLM + template]
+  F --> G[Verify citations<br/>RULES]
+  G -->|blocking flag, max 2 retries| F
+  G --> H{{Review draft<br/>lawyer}}
+  H -->|follow-up edit| F
+  H --> I[Export Word]
+```
+
+The two highlighted rule-based steps are the core design decision. They decide which law applies and whether a citation is real, so the model can never introduce a provision on its own.
+
+| Piece | Approach |
+|---|---|
+| Orchestration | LangGraph state machine with two human-in-the-loop pauses, state checkpointed in Postgres so a case resumes where it stopped |
+| Extraction | LLM with a strict Pydantic schema. Every field carries a source quote and page, or is marked `unknown` |
+| Law version | Deterministic resolver on dates, plus an old-to-new section mapping table |
+| Retrieval | Exact section-number lookup first, then keyword and vector search, then rerank (Postgres full-text and pgvector, one database) |
+| Citation check | Every cited section or judgment must exist in the knowledge base under the right regime, or it is flagged inline |
+| Evaluation | pytest harness scoring each stage against a lawyer-reviewed gold set, run in CI, with regressions blocking merges |
+| Confidentiality | Per-lawyer isolation enforced in the database (row-level security), encryption at rest and in transit, synthetic data only in development |
+
+Full design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Interesting engineering decisions
+
+- **Two legal regimes, not one.** The original design picked the old or new law from the offence date. On review, the transitional provisions suggest the substantive code (IPC vs BNS) follows the offence date while the procedural code (CrPC vs BNSS, which includes the bail sections) follows when the proceeding began. An offence in June 2024 with an FIR in August 2024 can therefore be IPC plus BNSS. The resolver returns both and refuses to guess when a date is missing. This is awaiting confirmation by an advocate: [ADR 0001](docs/adr/0001-regime-split.md).
+- **Unknown beats a plausible guess.** The data model makes it impossible to represent a fact with no source and no `unknown` flag. A value must cite its page and quote, or be explicitly unknown ([casefacts.py](backend/nyaya/models/casefacts.py)).
+- **Chat interface, fixed workflow.** Typing "just draft it" cannot skip fact confirmation, and a follow-up edit cannot skip citation verification. The workflow rules live in the backend, not in the UI.
+- **Metrics tied to failure modes.** Targets include field-level extraction F1 of at least 0.90, Recall@5 of at least 0.95 on gold sections, at most 2% unsupported claims, and zero fabricated citations reaching the lawyer unflagged.
+
+## Status
+
+This is a real project under active development, not a finished product.
+
+**Built and tested**
+- Project scaffold with CI (lint and tests on every push)
+- `CaseFacts` schema with source-or-unknown validation
+- Law Version Resolver with the substantive/procedural split and "ask, don't guess" behaviour
+- Seed section-mapping table (placeholder data, not yet advocate-verified)
+- 9 unit tests
+
+**Designed, ticketed, not yet built:** PDF ingestion, FIR extraction, knowledge base and retriever, citation verifier, workflow graph, evaluation harness, chat frontend, drafting, Word export.
+
+**Open items needing legal input:** confirmation of the regime rule, a verified section map, the first court and template to support, and the set of landmark judgments to include.
+
+Roadmap and tickets: [project board](https://github.com/users/Sreeeja9866/projects/7) and [issues](https://github.com/Sreeeja9866/nyaya-ai/issues). Milestone 1 builds the core engine; Milestone 2 builds the chat UI and drafting.
+
+## Tech stack
+
+Python 3.12, FastAPI, Pydantic v2, LangGraph, Postgres with pgvector, AWS S3, React with TypeScript, python-docx, Langfuse for tracing, pytest.
+
+## Run the tests
+
 ```
 cd backend
-py -3.12 -m venv .venv && .venv\Scripts\activate
+py -3.12 -m venv .venv
+.venv\Scripts\activate
 pip install -e ".[dev]"
 pytest
 ```
-Development and evals use synthetic or anonymised FIRs only. Never commit real case data.
+
+## Important notes
+
+- **Not legal advice and not a filing tool.** Output is a draft for a qualified advocate to review and edit.
+- **Privacy.** FIRs contain personal data of accused persons and complainants. Development and evaluation use synthetic or anonymised documents only. Never commit real case data to this repository.
+- The section mapping and legal reasoning in this repository are provisional until reviewed by a practising advocate.
