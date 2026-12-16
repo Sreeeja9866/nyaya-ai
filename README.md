@@ -80,6 +80,43 @@ Full design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - **Chat interface, fixed workflow.** Typing "just draft it" cannot skip fact confirmation, and a follow-up edit cannot skip citation verification. The workflow rules live in the backend, not in the UI.
 - **Metrics tied to failure modes.** Targets include field-level extraction F1 of at least 0.90, Recall@5 of at least 0.95 on gold sections, at most 2% unsupported claims, and zero fabricated citations reaching the lawyer unflagged.
 
+## What we are building toward
+
+**The goal for v0.1:** a lawyer uploads a typed FIR and, within a couple of minutes of confirming the facts, has a review-ready regular or anticipatory bail petition in Word. Every statutory citation is checked, every fact traces to the FIR, and anything uncertain is flagged for the lawyer instead of hidden.
+
+**What success looks like.** These are targets we will measure against a gold set of about 20 FIRs reviewed by a practising advocate, not results we have achieved yet:
+
+| Area | Target |
+|---|---|
+| Fact extraction | Field-level F1 of at least 0.90 |
+| Choosing old vs new law | 100% correct on the test set (rule-based) |
+| Finding the right provisions | Recall@5 of at least 0.95 |
+| Unsupported claims in a draft | At most 2% of claims |
+| Fabricated citations reaching the lawyer unflagged | Zero |
+| Draft quality | Average of 4 or more out of 5, rated blind by a senior advocate |
+| How much of the draft the lawyer keeps | At least 70% |
+| Time to a review-ready draft | At least 60% faster than the manual baseline |
+| Latency | Extraction under 30 seconds, full draft under 2 minutes after facts are confirmed |
+
+**Scope of v0.1.** Regular and anticipatory bail petitions only, for one court and state to begin with, from typed (not scanned) English-language FIRs, supported by the main criminal codes and a small curated set of 10 to 20 landmark bail judgments. Output is an editable Word file.
+
+**Deliberately out of scope for now:** scanned, handwritten or regional-language FIRs; other petition types; filing with the court; predicting bail outcomes; use by the general public; model fine-tuning; fully autonomous multi-agent workflows.
+
+**Where it could go next** (not committed, depends on what advocates need after the pilot):
+- More courts, states and petition types, each with its own advocate-approved template
+- Scanned and regional-language FIRs
+- A larger case-law base with checks that a cited judgment actually held what the draft says
+- Growing the gold set from 20 to 50 cases with more advocates
+- Team workspaces for law firms
+
+### Roadmap
+
+| Milestone | Focus | Outcome |
+|---|---|---|
+| **M1: Core engine** | Ingestion, fact extraction, law-version rules, knowledge base, retrieval, citation verifier, evaluation harness | The backend works end to end and is measured, with no UI needed |
+| **M2: Chat UI and drafting** | Chat frontend, facts card, draft panel, drafting and grounds skills, follow-up edits, Word export | A lawyer can use it from upload to download |
+| **Pilot** | A few invited advocates use it on anonymised cases | Real measurements of quality, time saved and trust, then decide what to build next |
+
 ## Status
 
 This is a real project under active development, not a finished product.
