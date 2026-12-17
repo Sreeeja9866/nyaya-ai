@@ -1,28 +1,47 @@
-"""Old <-> new section mapping. SEED DATA: must be verified by the reviewing advocate
-against the official comparison tables before use (ticket tracked in GitHub)."""
+"""Old <-> new section mapping, loaded from data/section_map.csv.
+
+Row status:
+  advocate  - pair given one-to-one by the reviewing advocate
+  inferred  - advocate gave a group; the per-section split is ours and needs sign-off
+  disputed  - advocate's pair looks inconsistent; needs a follow-up answer
+Every mapping is shown to the lawyer for confirmation before use (advocate review, Dec 2026).
+"""
 from __future__ import annotations
 
-# (old_act, old_section) -> (new_act, new_section)
-SEED: dict[tuple[str, str], tuple[str, str]] = {
-    ("CrPC", "436"): ("BNSS", "478"),
-    ("CrPC", "437"): ("BNSS", "480"),
-    ("CrPC", "438"): ("BNSS", "482"),
-    ("CrPC", "439"): ("BNSS", "483"),
-    ("IPC", "34"): ("BNS", "3(5)"),
-    ("IPC", "302"): ("BNS", "103"),
-    ("IPC", "307"): ("BNS", "109"),
-    ("IPC", "376"): ("BNS", "64"),
-    ("IPC", "379"): ("BNS", "303"),
-    ("IPC", "406"): ("BNS", "316"),
-    ("IPC", "420"): ("BNS", "318"),
-    ("IPC", "498A"): ("BNS", "85"),
-}
-_REVERSE = {v: k for k, v in SEED.items()}
+import csv
+from dataclasses import dataclass
+from functools import cache
+from importlib.resources import files
+
+# Special statutes are not affected by the 2024 code change; keep sections as written.
+REGIME_INDEPENDENT_ACTS = frozenset(
+    {"NDPS Act", "POCSO Act", "SC/ST Act", "IT Act", "NI Act", "TSPDFE Act"}
+)
+OLD_ACTS = frozenset({"IPC", "CrPC", "IEA"})
+NEW_ACTS = frozenset({"BNS", "BNSS", "BSA"})
 
 
-def to_new(act: str, section: str) -> tuple[str, str] | None:
-    return SEED.get((act, section))
+@dataclass(frozen=True)
+class MapRow:
+    old_act: str
+    old_section: str
+    new_act: str
+    new_section: str
+    title: str
+    kind: str
+    status: str
+    note: str
 
 
-def to_old(act: str, section: str) -> tuple[str, str] | None:
-    return _REVERSE.get((act, section))
+@cache
+def rows() -> tuple[MapRow, ...]:
+    text = files("nyaya.law").joinpath("data/section_map.csv").read_text(encoding="utf-8")
+    return tuple(MapRow(**r) for r in csv.DictReader(text.splitlines()))
+
+
+def to_new(act: str, section: str) -> list[MapRow]:
+    return [r for r in rows() if (r.old_act, r.old_section) == (act, section)]
+
+
+def to_old(act: str, section: str) -> list[MapRow]:
+    return [r for r in rows() if (r.new_act, r.new_section) == (act, section)]
