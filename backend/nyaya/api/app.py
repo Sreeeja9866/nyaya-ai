@@ -11,14 +11,17 @@ from datetime import date
 from importlib.resources import files
 from typing import Annotated
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel
 
+from nyaya.analysis.case import CaseAnalysisResult, analyse_case
 from nyaya.devtools.sample_fir import sample_fir_pdf
 from nyaya.ingestion.cctns import CctnsFir, Field, parse_cctns
 from nyaya.ingestion.pdf import DEFAULT_LIMITS, DocKind, IngestError, RawDocument, ingest
 from nyaya.law.resolver import Regime, normalise_sections, resolve
+from nyaya.llm import LLM, ClaudeLLM, LLMError, LLMNotConfigured, LLMRefused, ai_configured
+from nyaya.llm.provider import MODEL, SETUP_HELP
 
 app = FastAPI(title="Nyaya AI (dev)", version="0.1.0")
 
@@ -123,3 +126,33 @@ async def ingest_upload(
         raise HTTPException(422, {"code": e.code, "message": str(e)}) from e
     fir = parse_cctns(doc) if kind == "fir" else None
     return IngestResponse(document=doc, fir=fir, law=law_view(fir) if fir else None)
+
+
+# ---------------------------------------------------------------- step 3: AI case analysis
+
+class AnalyseRequest(BaseModel):
+    """The page sends back what /api/ingest returned, so nothing is stored server-side."""
+
+    document: RawDocument
+    fir: CctnsFir | None = None
+
+
+def get_llm() -> LLM:
+    return ClaudeLLM()
+
+
+@app.get("/api/ai-status")
+def ai_status() -> dict:
+    return {"configured": ai_configured(), "model": MODEL, "help": SETUP_HELP}
+
+
+@app.post("/api/analyse", response_model=CaseAnalysisResult)
+def analyse(req: AnalyseRequest, llm: Annotated[LLM, Depends(get_llm)]) -> CaseAnalysisResult:
+    try:
+        return analyse_case(req.document, req.fir, llm)
+    except LLMNotConfigured as e:
+        raise HTTPException(503, {"code": e.code, "message": str(e)}) from e
+    except LLMRefused as e:
+        raise HTTPException(422, {"code": e.code, "message": str(e)}) from e
+    except LLMError as e:
+        raise HTTPException(502, {"code": e.code, "message": str(e)}) from e

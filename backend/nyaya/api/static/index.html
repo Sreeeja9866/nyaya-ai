@@ -121,14 +121,51 @@
   th, td { border:1px solid var(--line); padding:4px 8px; text-align:left; }
   th { background:var(--soft); }
   .empty { color:var(--muted); padding:30px; text-align:center; }
+
+  /* AI analysis */
+  .ai-intro { display:flex; justify-content:space-between; gap:20px; align-items:center; flex-wrap:wrap; }
+  .ai-intro p { margin:0; max-width:640px; }
+  .note { font-size:13px; color:var(--muted); margin-top:10px; }
+  .note.privacy { color:var(--warn); }
+  .setup { background:var(--soft); border-radius:10px; padding:12px 14px; font-size:14px; margin-top:12px; }
+  .setup code { background:#fff; border:1px solid var(--line); padding:1px 5px; border-radius:5px; }
+  .banner { padding:10px 14px; border-radius:10px; font-size:14px; margin:18px 0; background:var(--accent-soft); color:var(--accent); }
+  .banner.bad { background:var(--bad-soft); color:var(--bad); }
+  .cols { display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:16px; margin-top:16px; }
+  .obs { padding:10px 0; border-top:1px solid var(--soft); }
+  .obs:first-of-type { border-top:none; }
+  .obs .head { font-weight:600; }
+  .obs .det { font-size:14px; margin-top:2px; }
+  .card.for h3 { color:var(--ok); } .card.against h3 { color:var(--bad); }
+  .ev { margin-top:6px; font-size:13px; color:var(--muted); display:flex; gap:8px; align-items:baseline; }
+  .ev q { font-style:italic; }
+  .ev.miss q { color:var(--bad); text-decoration:line-through; }
+  .ev .miss-chip { font-size:11px; font-weight:600; color:var(--bad); background:var(--bad-soft);
+                   padding:1px 6px; border-radius:6px; white-space:nowrap; }
+  .fit { font-size:12px; font-weight:600; padding:2px 8px; border-radius:999px; white-space:nowrap; }
+  .fit.fits { background:var(--soft); color:var(--muted); }
+  .fit.partly, .fit.unclear { background:var(--warn-soft); color:var(--warn); }
+  .fit.does_not_fit { background:var(--ok-soft); color:var(--ok); }
+  .sec-row { display:grid; grid-template-columns:120px 1fr; gap:12px; padding:12px 0; border-top:1px solid var(--soft); }
+  .sec-row:first-of-type { border-top:none; }
+  .sec-row .covers { font-size:13px; color:var(--muted); }
+  .tl { list-style:none; padding:0; margin:0; }
+  .tl li { display:grid; grid-template-columns:110px 1fr; gap:12px; padding:9px 0; border-top:1px solid var(--soft); }
+  .tl li:first-child { border-top:none; }
+  .tl .d { color:var(--muted); font-size:13px; font-variant-numeric:tabular-nums; }
+  .qs { margin:0; padding-left:20px; } .qs li { margin:4px 0; }
+  .spin { display:inline-block; width:14px; height:14px; border:2px solid #c9dbec; border-top-color:var(--accent);
+          border-radius:50%; animation:spin 0.8s linear infinite; vertical-align:-2px; margin-right:8px; }
+  @keyframes spin { to { transform:rotate(360deg); } }
   @media (max-width:640px) { .upload { grid-template-columns:1fr; } .row { grid-template-columns:110px 1fr auto; } }
 </style>
 </head>
 <body>
 <main>
-  <div class="brand"><h1>Nyaya AI</h1><span class="tag">Developer preview · Step 1: read the FIR</span></div>
+  <div class="brand"><h1>Nyaya AI</h1><span class="tag">Developer preview · Read and understand the FIR</span></div>
   <p class="sub">Upload a typed FIR. The standard police FIR form is read field by field with fixed
-    rules (no AI yet), and every value links back to the page it came from.</p>
+    rules, then the AI reads the case like a defence lawyer. Every value and every AI point links
+    back to the page it came from.</p>
 
   <div class="upload">
     <label class="drop" id="drop">
@@ -372,8 +409,154 @@ function pagesPane(doc, pane) {
   });
 }
 
+/* ---------- step 3: AI case analysis ---------- */
+let current = null;      // last /api/ingest response
+let analysis = null;     // cached analysis for the current document
+
+function evidence(ev) {
+  if (!ev || !ev.quote || !ev.quote.trim()) return el("span");
+  const w = el("div", "ev" + (ev.found ? "" : " miss"));
+  w.append(el("q", "", ev.quote));
+  if (ev.found) w.append(pageTag({ page: ev.page, quote: ev.quote }));
+  else w.append(el("span", "miss-chip", "Not found in the FIR"));
+  return w;
+}
+
+async function analysisPane(pane) {
+  pane.replaceChildren();
+  const intro = card("Read the case like a defence lawyer");
+  const row1 = el("div", "ai-intro");
+  row1.append(el("p", "", "The AI reads the FIR and gives you a short summary, the sequence of events, what each accused is alleged to have done, whether each section fits, and points for and against bail. Every point quotes the FIR, and each quote is checked against the FIR."));
+  const btn = el("button", "primary", analysis ? "Run again" : "Analyse with AI");
+  row1.append(btn);
+  intro.append(row1);
+  intro.append(el("div", "note privacy", "This sends the FIR text to Anthropic's Claude API. Use made-up or anonymised FIRs unless you are cleared to share client data."));
+  const setup = el("div");
+  intro.append(setup);
+  pane.append(intro);
+  const out = el("div");
+  pane.append(out);
+
+  fetch("/api/ai-status").then((r) => r.json()).then((s) => {
+    if (!s.configured) {
+      const box = el("div", "setup");
+      box.append(el("strong", "", "AI not set up yet. "), document.createTextNode(s.help));
+      setup.append(box);
+    }
+  }).catch(() => {});
+
+  if (analysis) renderAnalysis(analysis, out);
+  // Dev convenience: ?demo&analyse runs the analysis on the made-up FIR only, never on an upload.
+  const params = new URLSearchParams(location.search);
+  if (params.has("analyse") && current.document.name === "synthetic-fir.pdf") setTimeout(() => btn.click(), 0);
+  btn.addEventListener("click", async () => {
+    btn.disabled = true;
+    out.replaceChildren();
+    const wait = el("div", "banner");
+    wait.append(el("span", "spin"), document.createTextNode("The AI is reading the FIR. This usually takes under a minute."));
+    out.append(wait);
+    try {
+      const res = await fetch("/api/analyse", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ document: current.document, fir: current.fir }),
+      });
+      const data = await res.json();
+      out.replaceChildren();
+      if (!res.ok) {
+        out.append(el("div", "banner bad", (data.detail && data.detail.message) || "The analysis failed."));
+        return;
+      }
+      analysis = data;
+      btn.textContent = "Run again";
+      renderAnalysis(data, out);
+    } catch (e) {
+      out.replaceChildren(el("div", "banner bad", "Could not reach the server. Is it still running?"));
+    } finally {
+      btn.disabled = false;
+    }
+  });
+}
+
+function renderAnalysis(a, out) {
+  out.replaceChildren();
+  out.append(el("div", "banner", `Written by AI (${a.model}). Check each point against the FIR before relying on it.`));
+  if (a.unverified_quotes) {
+    out.append(el("div", "banner bad",
+      `${a.unverified_quotes} quote${a.unverified_quotes > 1 ? "s" : ""} could not be found in the FIR. Those points are marked below; treat them as unreliable.`));
+  }
+
+  const sum = card("Summary");
+  sum.append(el("div", "story", a.summary));
+  out.append(sum);
+
+  const cols = el("div", "cols");
+  [["for_bail", "Points for bail", "for"], ["against_bail", "Points against bail", "against"]].forEach(([side, title, cls]) => {
+    const c = card(title, cls);
+    const items = a.observations.filter((o) => o.side === side);
+    if (!items.length) c.append(el("div", "muted", "None found."));
+    items.forEach((o) => {
+      const d = el("div", "obs");
+      d.append(el("div", "head", o.point), el("div", "det", o.detail), evidence(o.evidence));
+      c.append(d);
+    });
+    cols.append(c);
+  });
+  out.append(cols);
+
+  const labels = { fits: "Fits", partly: "Partly fits", does_not_fit: "Does not fit", unclear: "Unclear" };
+  const secs = card("Do the sections fit the allegations?");
+  secs.style.marginTop = "16px";
+  a.section_checks.forEach((s) => {
+    const r = el("div", "sec-row");
+    const left = el("div");
+    left.append(el("div", "sec", s.section));
+    const right = el("div");
+    const top = el("div");
+    top.append(el("span", "fit " + s.fit, labels[s.fit] || s.fit));
+    right.append(top, el("div", "covers", "Covers: " + s.covers + " (AI's general knowledge, not yet checked)"),
+                 el("div", "det", s.reason), evidence(s.evidence));
+    r.append(left, right);
+    secs.append(r);
+  });
+  if (!a.section_checks.length) secs.append(el("div", "muted", "No sections to check."));
+  out.append(secs);
+
+  const cols2 = el("div", "cols");
+  const alg = card("What each accused is alleged to have done");
+  a.allegations.forEach((x) => {
+    const d = el("div", "obs");
+    const h = el("div", "head", x.accused);
+    h.append(el("span", "chip", x.specific ? "Specific role" : "General allegation"));
+    h.querySelector(".chip").style.marginLeft = "8px";
+    d.append(h, el("div", "det", x.act), evidence(x.evidence));
+    alg.append(d);
+  });
+  if (!a.allegations.length) alg.append(el("div", "muted", "None found."));
+  const tl = card("Sequence of events");
+  const ul = el("ul", "tl");
+  a.chronology.forEach((e) => {
+    const li = el("li");
+    const right = el("div");
+    right.append(el("div", "", e.what), evidence(e.evidence));
+    li.append(el("div", "d", e.date || "Date not stated"), right);
+    ul.append(li);
+  });
+  tl.append(ul);
+  cols2.append(alg, tl);
+  out.append(cols2);
+
+  const q = card("Questions for you");
+  q.style.marginTop = "16px";
+  const ol = el("ol", "qs");
+  a.questions_for_lawyer.forEach((t) => ol.append(el("li", "", t)));
+  q.append(a.questions_for_lawyer.length ? ol : el("div", "muted", "None."));
+  out.append(q);
+}
+
 /* ---------- render ---------- */
 function render(data) {
+  current = data;
+  analysis = null;
   const out = $("result");
   out.replaceChildren();
   const doc = data.document, f = data.fir;
@@ -402,8 +585,8 @@ function render(data) {
     out.append(w);
   }
 
-  const t = f ? tabs([["summary", "Summary"], ["complaint", "Complaint"], ["pages", "Page text"]])
-              : tabs([["pages", "Page text"]]);
+  const t = f ? tabs([["summary", "Summary"], ["analysis", "Case analysis · AI"], ["complaint", "Complaint"], ["pages", "Page text"]])
+              : tabs([["pages", "Page text"], ["analysis", "Case analysis · AI"]]);
   showTab = t.show;
   out.append(t.bar);
   Object.values(t.panes).forEach((p) => out.append(p));
@@ -421,7 +604,9 @@ function render(data) {
     complaintPane(f, t.panes.complaint);
   }
   pagesPane(doc, t.panes.pages);
+  analysisPane(t.panes.analysis);
   t.show(f ? "summary" : "pages");
+  if (new URLSearchParams(location.search).get("tab") === "analysis") t.show("analysis");
 }
 
 async function tryDemo() {

@@ -129,10 +129,11 @@ This is a real project under active development, not a finished product.
 - Section-mapping table of 42 bail-relevant sections from the advocate's list, each marked as advocate-given, inferred or disputed, plus conversion of sections cited under the wrong code
 - PDF ingestion: page-numbered text from typed PDFs, with clear rejections for scanned, password-protected, damaged and mostly regional-language files, and per-page flags for mixed Telugu or Hindi text
 - Rule-based reader for the standard police FIR form (CCTNS): FIR details, sections, dates, complainant, accused, complaint and officer, each with the page and line it came from, plus the law-version check
-- A local test page that shows the FIR as a clean summary, with every value linked to its page
-- 70 unit tests
+- AI case analysis (Claude Opus 5.5, structured outputs): summary, sequence of events, each accused's alleged role, whether each section fits the allegations, and points for and against bail. Every point quotes the FIR, and the code checks each quote against the FIR before showing it ([ADR 0002](docs/adr/0002-llm-provider.md))
+- A local test page that shows the FIR as a clean summary and the AI analysis, with every value linked to its page
+- 88 unit tests (the AI is replaced by a fake in tests; no test calls the network)
 
-**Designed, ticketed, not yet built:** FIR extraction, knowledge base and retriever, citation verifier, workflow graph, evaluation harness, chat frontend, drafting, Word export.
+**Designed, ticketed, not yet built:** lawyer fact confirmation, knowledge base and retriever, citation verifier, workflow graph, evaluation harness, chat frontend, drafting, Word export.
 
 **Open items needing legal input:** a check of 20 inferred rows and one disputed row in the section map, sample petitions for the template, test FIRs, and the set of landmark judgments to include.
 
@@ -160,7 +161,9 @@ cd backend
 uvicorn nyaya.api.app:app --port 8000
 ```
 
-Open http://127.0.0.1:8000, then upload a typed PDF or download the made-up FIR from the page. Files are read in memory and never saved.
+Open http://127.0.0.1:8000, then upload a typed PDF or click "Try with a made-up FIR". Files are read in memory and never saved.
+
+The AI tab needs Claude API credentials: sign in with `ant auth login`, or put `ANTHROPIC_API_KEY=...` in `backend/.env` (gitignored). The AI step sends the FIR text to the Anthropic API, so use made-up or anonymised FIRs.
 
 ## Important notes
 

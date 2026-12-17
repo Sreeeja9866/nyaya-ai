@@ -50,6 +50,42 @@ def test_layout_mode_reads_the_same_content():
     assert "0123/2024" in r.json()["document"]["pages"][0]["text"]
 
 
+def test_analyse_with_fake_llm():
+    from nyaya.api.app import get_llm
+    from nyaya.devtools.sample_analysis import CANNED
+    from nyaya.llm.fake import FakeLLM
+
+    body = post(sample()).json()
+    app.dependency_overrides[get_llm] = lambda: FakeLLM(CANNED)
+    try:
+        r = client.post("/api/analyse", json={"document": body["document"], "fir": body["fir"]})
+    finally:
+        app.dependency_overrides.clear()
+    assert r.status_code == 200
+    out = r.json()
+    assert out["unverified_quotes"] == 1
+    assert out["observations"][0]["evidence"]["page"] == 3
+
+
+def test_analyse_not_configured_returns_setup_help():
+    from nyaya.api.app import get_llm
+    from nyaya.llm import LLMNotConfigured
+    from nyaya.llm.fake import FakeLLM
+
+    body = post(sample()).json()
+    app.dependency_overrides[get_llm] = lambda: FakeLLM(LLMNotConfigured("set it up"))
+    try:
+        r = client.post("/api/analyse", json={"document": body["document"], "fir": body["fir"]})
+    finally:
+        app.dependency_overrides.clear()
+    assert r.status_code == 503 and r.json()["detail"]["code"] == "not_configured"
+
+
+def test_ai_status():
+    r = client.get("/api/ai-status").json()
+    assert r["model"] == "claude-opus-5-5" and isinstance(r["configured"], bool)
+
+
 def test_remand_report_is_not_parsed_as_fir():
     body = post(sample(), kind="remand_report").json()
     assert body["document"]["kind"] == "remand_report" and body["fir"] is None

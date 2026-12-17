@@ -6,6 +6,7 @@ dependencies = [
     "pydantic>=2.7",
     "pypdf>=4.2",
     "pdfplumber>=0.11",
+    "anthropic>=2.22",
     "fastapi>=0.111",
     "python-multipart>=0.0.9",
     "uvicorn>=0.30",
