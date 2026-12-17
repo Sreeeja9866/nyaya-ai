@@ -4,6 +4,18 @@ Most quotes are real words from nyaya.devtools.sample_fir; one is invented on pu
 the grounding check has something to catch. Never shown to users as if the AI wrote it.
 """
 from nyaya.analysis.case import Allegation, CaseAnalysis, Event, Observation, SectionCheck
+from nyaya.drafting.petition import Ground, PetitionBody
+
+CANNED_BODY = PetitionBody(
+    facts="It is alleged that on 15.06.2024 the accused visited the shop of the de facto "
+          "complainant and took an advance of Rs. 2,00,000/- for goods [details].",
+    grounds=[
+        Ground(text="The dispute is commercial in nature.",
+               quote="paid Rs. 2,00,000/- in cash as advance"),
+        Ground(text="Bail is the rule and jail the exception.", quote=""),
+        Ground(text="Invented ground.", quote="the petitioner confessed to the police"),
+    ],
+)
 
 CANNED = CaseAnalysis(
     summary="Synthetic cheating case over an advance of Rs. 2,00,000.",

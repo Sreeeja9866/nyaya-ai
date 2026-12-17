@@ -157,6 +157,50 @@
   .spin { display:inline-block; width:14px; height:14px; border:2px solid #c9dbec; border-top-color:var(--accent);
           border-radius:50%; animation:spin 0.8s linear infinite; vertical-align:-2px; margin-right:8px; }
   @keyframes spin { to { transform:rotate(360deg); } }
+
+  /* consent + AI status */
+  .consent { display:flex; gap:12px; align-items:center; flex-wrap:wrap; background:var(--accent-soft);
+             color:var(--accent); border-radius:10px; padding:10px 14px; font-size:14px; margin-top:14px; }
+  .consent span { flex:1; min-width:260px; }
+  .consent button { padding:5px 12px; cursor:pointer; }
+  .chip.run { background:var(--accent-soft); border-color:#c9dbec; color:var(--accent); }
+  .chip.fail { background:var(--bad-soft); border-color:#f1cfcc; color:var(--bad); }
+  label.auto { font-size:13px; color:var(--muted); display:flex; gap:6px; align-items:center; margin-top:10px; }
+
+  /* petition */
+  .qgrid { display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:18px; }
+  .qgrid .qt { font-weight:600; margin-bottom:8px; }
+  .qgrid .qt small { font-weight:400; color:var(--muted); }
+  .opts { display:flex; flex-direction:column; gap:6px; }
+  .opt { display:flex; gap:8px; align-items:flex-start; border:1px solid var(--line); border-radius:9px;
+         padding:8px 10px; cursor:pointer; font-size:14px; background:#fff; }
+  .opt:hover { border-color:#c9dbec; }
+  .opt:has(input:checked) { border-color:var(--accent); background:var(--accent-soft); }
+  .opt input { margin-top:3px; }
+  .opt small { display:block; color:var(--muted); }
+  .opts input[type=text] { font:inherit; font-size:14px; padding:7px 10px; border:1px solid var(--line);
+                           border-radius:9px; }
+  .go-row { display:flex; gap:14px; align-items:center; margin-top:16px; flex-wrap:wrap; }
+  .toolbar { position:sticky; top:0; z-index:2; display:flex; gap:8px; align-items:center; flex-wrap:wrap;
+             background:var(--bg); padding:10px 0; }
+  .toolbar .grow { flex:1; color:var(--muted); font-size:13px; }
+  .toolbar button { cursor:pointer; }
+  .blanks { font-weight:600; color:var(--warn); }
+  .paper { background:#fff; border:1px solid var(--line); border-radius:6px; box-shadow:0 2px 14px rgba(0,0,0,.05);
+           padding:56px 64px; max-width:820px; margin:0 auto; outline:none;
+           font:17px/1.8 "Times New Roman", Times, serif; }
+  .paper:focus { border-color:#c9dbec; }
+  .paper p { margin:0 0 12px; text-align:justify; }
+  .paper p[data-style=center_bold] { text-align:center; font-weight:700; }
+  .paper p[data-style=center] { text-align:center; }
+  .paper p[data-style=right] { text-align:right; }
+  .paper p[data-style=left] { text-align:left; }
+  .paper p.unverified { background:var(--bad-soft); box-shadow:-10px 0 0 var(--bad-soft), -13px 0 0 var(--bad); }
+  .paper mark { background:#fdf0c9; color:inherit; border-radius:3px; padding:0 2px; }
+  .after { display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:16px;
+           margin:20px auto 0; max-width:820px; }
+  .checklist { list-style:none; margin:0; padding:0; }
+  .checklist li { display:flex; gap:8px; padding:5px 0; font-size:14px; }
   @media (max-width:640px) { .upload { grid-template-columns:1fr; } .row { grid-template-columns:110px 1fr auto; } }
 </style>
 </head>
@@ -422,15 +466,73 @@ function evidence(ev) {
   return w;
 }
 
+/* The analysis runs once per FIR and is shared by the analysis tab and the draft.
+   With the lawyer's one-time consent it starts as soon as the FIR is read, so it is
+   usually finished by the time they have answered the three questions. */
+const CONSENT = "nyaya.autoAnalyse";   // "yes" | "no" | unset
+let job = null;                        // { state: running|done|failed, promise, error, started }
+const listeners = new Set();
+const notify = () => listeners.forEach((f) => f());
+const isDemo = () => current && current.document.name === "synthetic-fir.pdf";
+
+async function postJson(url, body) {
+  let res;
+  try {
+    res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  } catch (e) { throw new Error("Could not reach the server. Is it still running?"); }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error((data.detail && data.detail.message) || "Something went wrong.");
+  return data;
+}
+
+function startAnalysis() {
+  if (job && job.state === "running") return job.promise;
+  const j = { state: "running", started: Date.now() };
+  job = j;
+  j.promise = postJson("/api/analyse", { document: current.document, fir: current.fir })
+    .then((data) => { if (job === j) { analysis = data; j.state = "done"; notify(); } return data; },
+          (e) => { if (job === j) { j.state = "failed"; j.error = e.message; notify(); } return null; });
+  notify();
+  return j.promise;
+}
+
+function consentBar() {
+  if (localStorage.getItem(CONSENT)) return el("span");
+  const bar = el("div", "consent");
+  bar.append(el("span", "", "Start the AI case analysis automatically after each FIR is read? It saves about half a minute when you draft. It sends the FIR text to Anthropic's Claude API."));
+  const yes = el("button", "", "Yes, start automatically"), no = el("button", "", "Not now");
+  yes.onclick = () => { localStorage.setItem(CONSENT, "yes"); bar.remove(); startAnalysis(); };
+  no.onclick = () => { localStorage.setItem(CONSENT, "no"); bar.remove(); };
+  bar.append(yes, no);
+  return bar;
+}
+
+function aiChip() {
+  const c = el("span", "chip");
+  const paint = () => {
+    c.style.display = job ? "" : "none";
+    if (!job) return;
+    c.className = "chip " + ({ running: "run", failed: "fail", done: "ok" })[job.state];
+    c.textContent = ({ running: "AI analysis running…", failed: "AI analysis failed", done: "AI analysis ready" })[job.state];
+  };
+  listeners.add(paint); paint();
+  return c;
+}
+
 async function analysisPane(pane) {
   pane.replaceChildren();
   const intro = card("Read the case like a defence lawyer");
   const row1 = el("div", "ai-intro");
   row1.append(el("p", "", "The AI reads the FIR and gives you a short summary, the sequence of events, what each accused is alleged to have done, whether each section fits, and points for and against bail. Every point quotes the FIR, and each quote is checked against the FIR."));
-  const btn = el("button", "primary", analysis ? "Run again" : "Analyse with AI");
+  const btn = el("button", "primary", "Analyse with AI");
   row1.append(btn);
   intro.append(row1);
   intro.append(el("div", "note privacy", "This sends the FIR text to Anthropic's Claude API. Use made-up or anonymised FIRs unless you are cleared to share client data."));
+  const auto = el("label", "auto");
+  const box = el("input"); box.type = "checkbox"; box.checked = localStorage.getItem(CONSENT) === "yes";
+  box.onchange = () => localStorage.setItem(CONSENT, box.checked ? "yes" : "no");
+  auto.append(box, document.createTextNode("Start automatically after each FIR is read"));
+  intro.append(auto);
   const setup = el("div");
   intro.append(setup);
   pane.append(intro);
@@ -439,42 +541,238 @@ async function analysisPane(pane) {
 
   fetch("/api/ai-status").then((r) => r.json()).then((s) => {
     if (!s.configured) {
-      const box = el("div", "setup");
-      box.append(el("strong", "", "AI not set up yet. "), document.createTextNode(s.help));
-      setup.append(box);
+      const b = el("div", "setup");
+      b.append(el("strong", "", "AI not set up yet. "), document.createTextNode(s.help));
+      setup.append(b);
     }
   }).catch(() => {});
 
-  if (analysis) renderAnalysis(analysis, out);
+  const paint = () => {
+    btn.disabled = !!job && job.state === "running";
+    btn.textContent = job && job.state !== "running" ? "Run again" : "Analyse with AI";
+    if (!job) { out.replaceChildren(); return; }
+    if (job.state === "running") {
+      const wait = el("div", "banner");
+      wait.append(el("span", "spin"), document.createTextNode("The AI is reading the FIR. This usually takes about half a minute."));
+      out.replaceChildren(wait);
+    } else if (job.state === "failed") {
+      out.replaceChildren(el("div", "banner bad", job.error));
+    } else if (out.dataset.shown !== String(job.started)) {
+      renderAnalysis(analysis, out);
+      out.dataset.shown = String(job.started);
+    }
+  };
+  listeners.add(paint); paint();
+  btn.addEventListener("click", () => startAnalysis());
   // Dev convenience: ?demo&analyse runs the analysis on the made-up FIR only, never on an upload.
-  const params = new URLSearchParams(location.search);
-  if (params.has("analyse") && current.document.name === "synthetic-fir.pdf") setTimeout(() => btn.click(), 0);
-  btn.addEventListener("click", async () => {
-    btn.disabled = true;
-    out.replaceChildren();
+  if (new URLSearchParams(location.search).has("analyse") && isDemo()) startAnalysis();
+}
+
+/* ---------- step 4: the bail petition ---------- */
+function option(name, value, title, hint, type = "radio") {
+  const l = el("label", "opt");
+  const i = el("input"); i.type = type; i.name = name; i.value = value;
+  const t = el("span", "", title);
+  if (hint) t.append(el("small", "", hint));
+  l.append(i, t);
+  return l;
+}
+
+function markBlanks(p, text) {
+  text.split(/(\[[^\]]*\])/).forEach((part, i) => {
+    if (!part) return;
+    p.append(i % 2 ? el("mark", "", part) : document.createTextNode(part));
+  });
+}
+
+function paperParagraphs(paper) {
+  const out = [];
+  paper.childNodes.forEach((n) => {
+    const text = (n.nodeType === 1 ? n.innerText : n.textContent).replace(/ /g, " ").trim();
+    if (text) out.push({ style: (n.dataset && n.dataset.style) || "body", text });
+  });
+  return out;
+}
+
+function draftPane(pane, f) {
+  pane.replaceChildren();
+  const q = card("Three questions, then the AI writes the petition");
+  const grid = el("div", "qgrid");
+
+  const c1 = el("div");
+  c1.append(el("div", "qt", "Who is your client?"));
+  const o1 = el("div", "opts");
+  const accused = f.accused.length ? f.accused : [{ serial: 1, name: null }];
+  accused.forEach((a) => {
+    const name = a.name ? a.name.value : "Name not stated";
+    const o = option("client", a.serial || 1, `A-${a.serial || "?"} · ${name}`, a.age ? `Aged ${a.age.value}` : "", "checkbox");
+    if (accused.length === 1) o.querySelector("input").checked = true;
+    o1.append(o);
+  });
+  c1.append(o1);
+
+  const c2 = el("div");
+  c2.append(el("div", "qt", "Is the client in custody?"));
+  const o2 = el("div", "opts");
+  const bnss = !current.law || current.law.procedure !== "CrPC";
+  o2.append(option("custody", "in_custody", "In custody", `Regular bail, ${bnss ? "Section 483 BNSS" : "Section 439 CrPC"}`),
+            option("custody", "not_arrested", "Not arrested yet", `Anticipatory bail, ${bnss ? "Section 482 BNSS" : "Section 438 CrPC"}`));
+  c2.append(o2);
+
+  const c3 = el("div");
+  c3.append(el("div", "qt", "Any earlier bail application in this case?"));
+  const o3 = el("div", "opts");
+  const details = el("input"); details.type = "text"; details.style.display = "none";
+  details.placeholder = "Optional: court, number, date, result";
+  o3.append(option("earlier", "none", "No"), option("earlier", "yes", "Yes"), details);
+  o3.addEventListener("change", () => { details.style.display = val("earlier") === "yes" ? "" : "none"; });
+  c3.append(o3);
+
+  grid.append(c1, c2, c3);
+  q.append(grid);
+  const go = el("button", "primary", "Write the draft");
+  const hint = el("span", "muted", "");
+  const goRow = el("div", "go-row");
+  goRow.append(go, hint);
+  q.append(goRow);
+  q.append(el("div", "note", "Everything else is left as [blanks] in the draft for you to fill in, so nothing is guessed."));
+  pane.append(q);
+  const out = el("div");
+  pane.append(out);
+
+  function val(name) { const i = q.querySelector(`input[name=${name}]:checked`); return i ? i.value : null; }
+  const clients = () => [...q.querySelectorAll("input[name=client]:checked")].map((i) => Number(i.value));
+  function check() {
+    const missing = [!clients().length && "client", !val("custody") && "custody", !val("earlier") && "earlier application"].filter(Boolean);
+    go.disabled = missing.length > 0;
+    hint.textContent = missing.length ? "Answer: " + missing.join(", ") : "Takes about a minute.";
+  }
+  q.addEventListener("change", check); check();
+
+  let edited = false;
+  go.addEventListener("click", async () => {
+    if (edited && !confirm("Write a new draft? Your edits to the current draft will be lost.")) return;
+    go.disabled = true;
     const wait = el("div", "banner");
-    wait.append(el("span", "spin"), document.createTextNode("The AI is reading the FIR. This usually takes under a minute."));
-    out.append(wait);
+    const msg = document.createTextNode("");
+    wait.append(el("span", "spin"), msg);
+    out.replaceChildren(wait);
     try {
-      const res = await fetch("/api/analyse", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ document: current.document, fir: current.fir }),
-      });
-      const data = await res.json();
-      out.replaceChildren();
-      if (!res.ok) {
-        out.append(el("div", "banner bad", (data.detail && data.detail.message) || "The analysis failed."));
-        return;
+      if (job && job.state === "running") {
+        msg.textContent = "Finishing the case analysis first, so the grounds can use it…";
+        await job.promise;
       }
-      analysis = data;
-      btn.textContent = "Run again";
-      renderAnalysis(data, out);
+      msg.textContent = "Writing the petition. This usually takes under a minute.";
+      const choices = { clients: clients(), custody: val("custody"), earlier_application: val("earlier"),
+                        earlier_details: details.value.trim() };
+      const d = await postJson("/api/draft", { document: current.document, fir: current.fir, analysis,
+                                               choices, procedure: current.law && current.law.procedure });
+      edited = false;
+      renderDraft(d, out, () => { edited = true; }, () => go.click());
+      go.textContent = "Write a new draft";
     } catch (e) {
-      out.replaceChildren(el("div", "banner bad", "Could not reach the server. Is it still running?"));
+      out.replaceChildren(el("div", "banner bad", e.message));
     } finally {
-      btn.disabled = false;
+      check();
     }
   });
+
+  // Dev convenience: ?demo&draft answers the questions and drafts, on the made-up FIR only.
+  if (new URLSearchParams(location.search).has("draft") && isDemo()) {
+    q.querySelector("input[name=client]").checked = true;
+    q.querySelector("input[value=in_custody]").checked = true;
+    q.querySelector("input[name=earlier][value=none]").checked = true;
+    check(); go.click();
+  }
+}
+
+function renderDraft(d, out, onEdit, redraft) {
+  out.replaceChildren();
+  out.append(el("div", "banner", `Draft by AI (${d.model}): ${d.petition_type} bail under ${d.provision}. Click anywhere in the petition to edit it. Fill the highlighted blanks and check every ground against the FIR before filing.`));
+  if (d.unverified_quotes) {
+    out.append(el("div", "banner bad", `${d.unverified_quotes} ground${d.unverified_quotes > 1 ? "s rely" : " relies"} on words that are not in the FIR. They are marked in red in the petition; check or delete them.`));
+  }
+
+  const bar = el("div", "toolbar");
+  const count = el("span", "grow");
+  const dl = el("button", "primary", "Download Word (.docx)");
+  const copy = el("button", "", "Copy text");
+  const again = el("button", "", "Write a new draft");
+  bar.append(count, copy, again, dl);
+  out.append(bar);
+
+  const paper = el("div", "paper");
+  paper.contentEditable = "true";
+  paper.spellcheck = true;
+  const unverified = new Set(d.ground_sources.filter((s) => s.evidence.quote && !s.evidence.found).map((s) => s.number + ". "));
+  d.paragraphs.forEach((p) => {
+    const n = el("p");
+    n.dataset.style = p.style;
+    if ([...unverified].some((u) => p.text.startsWith(u))) {
+      n.className = "unverified";
+      n.title = "This ground relies on words that are not in the FIR. Check it or delete it.";
+    }
+    markBlanks(n, p.text);
+    paper.append(n);
+  });
+  out.append(paper);
+
+  const recount = () => {
+    const n = (paper.innerText.match(/\[[^\]]*\]/g) || []).length;
+    count.replaceChildren();
+    if (n) count.append(el("span", "blanks", `${n} blank${n > 1 ? "s" : ""} to fill`), document.createTextNode(" · edits stay on this page until you download"));
+    else count.textContent = "No blanks left · edits stay on this page until you download";
+  };
+  paper.addEventListener("input", () => { onEdit(); recount(); });
+  recount();
+
+  dl.onclick = async () => {
+    dl.disabled = true;
+    try {
+      const fir = current.fir && current.fir.fir_number ? current.fir.fir_number.value : current.document.name;
+      const res = await fetch("/api/export-docx", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ paragraphs: paperParagraphs(paper), filename: `Bail petition FIR ${fir}` }) });
+      if (!res.ok) throw new Error();
+      const url = URL.createObjectURL(await res.blob());
+      const a = el("a"); a.href = url;
+      a.download = (res.headers.get("content-disposition") || "").match(/filename="([^"]+)"/)?.[1] || "bail-petition.docx";
+      document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (e) {
+      alert("Could not make the Word file. Is the server still running?");
+    } finally { dl.disabled = false; }
+  };
+  copy.onclick = async () => {
+    await navigator.clipboard.writeText(paperParagraphs(paper).map((p) => p.text).join("\n\n"));
+    copy.textContent = "Copied"; setTimeout(() => (copy.textContent = "Copy text"), 1500);
+  };
+  again.onclick = redraft;
+
+  const after = el("div", "after");
+  const src = card("Where each ground comes from");
+  d.ground_sources.forEach((s) => {
+    const r = el("div", "obs");
+    r.append(el("div", "head", "Paragraph " + s.number));
+    if (s.evidence.quote) r.append(evidence(s.evidence));
+    else r.append(el("div", "muted", "General ground, not tied to a line of the FIR."));
+    src.append(r);
+  });
+  const chk = card("Before filing");
+  const ul = el("ul", "checklist");
+  d.checklist.forEach((t) => {
+    const li = el("li"); const b = el("input"); b.type = "checkbox";
+    li.append(b, el("span", "", t)); ul.append(li);
+  });
+  chk.append(ul);
+  after.append(src, chk);
+  if (d.optional_details.length) {
+    const opt = card("Optional: details that would strengthen it");
+    const ol = el("ol", "qs");
+    d.optional_details.forEach((t) => ol.append(el("li", "", t)));
+    opt.append(ol);
+    after.append(opt);
+  }
+  out.append(after);
 }
 
 function renderAnalysis(a, out) {
@@ -545,7 +843,7 @@ function renderAnalysis(a, out) {
   cols2.append(alg, tl);
   out.append(cols2);
 
-  const q = card("Questions for you");
+  const q = card("Optional: details that would strengthen the petition");
   q.style.marginTop = "16px";
   const ol = el("ol", "qs");
   a.questions_for_lawyer.forEach((t) => ol.append(el("li", "", t)));
@@ -557,6 +855,8 @@ function renderAnalysis(a, out) {
 function render(data) {
   current = data;
   analysis = null;
+  job = null;
+  listeners.clear();
   const out = $("result");
   out.replaceChildren();
   const doc = data.document, f = data.fir;
@@ -576,8 +876,10 @@ function render(data) {
   const chips = el("div", "chips");
   chips.append(el("span", "chip", `${read} of ${doc.page_count} pages read`));
   if (f) chips.append(el("span", "chip ok", "Standard FIR form"), el("span", "chip", "Read by rules · no AI"));
+  chips.append(aiChip());
   hero.append(left, chips);
   out.append(hero);
+  if (f) out.append(consentBar());
 
   if (doc.warnings.length) {
     const w = el("div", "warns");
@@ -585,7 +887,7 @@ function render(data) {
     out.append(w);
   }
 
-  const t = f ? tabs([["summary", "Summary"], ["analysis", "Case analysis · AI"], ["complaint", "Complaint"], ["pages", "Page text"]])
+  const t = f ? tabs([["summary", "Summary"], ["draft", "Bail petition · AI"], ["analysis", "Case analysis · AI"], ["complaint", "Complaint"], ["pages", "Page text"]])
               : tabs([["pages", "Page text"], ["analysis", "Case analysis · AI"]]);
   showTab = t.show;
   out.append(t.bar);
@@ -605,8 +907,11 @@ function render(data) {
   }
   pagesPane(doc, t.panes.pages);
   analysisPane(t.panes.analysis);
+  if (f) draftPane(t.panes.draft, f);
   t.show(f ? "summary" : "pages");
-  if (new URLSearchParams(location.search).get("tab") === "analysis") t.show("analysis");
+  const want = new URLSearchParams(location.search).get("tab");
+  if (want && t.panes[want]) t.show(want);
+  if (f && localStorage.getItem(CONSENT) === "yes") startAnalysis();
 }
 
 async function tryDemo() {

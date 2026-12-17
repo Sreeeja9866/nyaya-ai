@@ -17,6 +17,8 @@ from pydantic import BaseModel
 
 from nyaya.analysis.case import CaseAnalysisResult, analyse_case
 from nyaya.devtools.sample_fir import sample_fir_pdf
+from nyaya.drafting.docx_export import to_docx
+from nyaya.drafting.petition import Choices, Draft, Para, draft_petition
 from nyaya.ingestion.cctns import CctnsFir, Field, parse_cctns
 from nyaya.ingestion.pdf import DEFAULT_LIMITS, DocKind, IngestError, RawDocument, ingest
 from nyaya.law.resolver import Regime, normalise_sections, resolve
@@ -51,6 +53,10 @@ class LawView(BaseModel):
     anticipatory_bail: str | None = None
     questions: list[str] = []
     sections: list[SectionView] = []
+
+
+def get_llm() -> LLM:
+    return ClaudeLLM()
 
 
 class IngestResponse(BaseModel):
@@ -137,8 +143,46 @@ class AnalyseRequest(BaseModel):
     fir: CctnsFir | None = None
 
 
-def get_llm() -> LLM:
-    return ClaudeLLM()
+class DraftRequest(BaseModel):
+    document: RawDocument
+    fir: CctnsFir | None = None
+    analysis: CaseAnalysisResult | None = None
+    choices: Choices
+    procedure: str | None = None  # "BNSS" / "CrPC" from the law view
+
+
+class ExportRequest(BaseModel):
+    paragraphs: list[Para]
+    filename: str = "bail-petition-draft.docx"
+
+
+@app.post("/api/draft", response_model=Draft)
+def draft(req: DraftRequest, llm: Annotated[LLM, Depends(get_llm)]) -> Draft:
+    if req.fir is None:
+        raise HTTPException(422, {"code": "no_form", "message":
+                                  "Drafting needs an FIR in the standard police form for now."})
+    try:
+        return draft_petition(req.document, req.fir, req.analysis, req.choices,
+                              req.procedure, llm)
+    except LLMNotConfigured as e:
+        raise HTTPException(503, {"code": e.code, "message": str(e)}) from e
+    except LLMRefused as e:
+        raise HTTPException(422, {"code": e.code, "message": str(e)}) from e
+    except LLMError as e:
+        raise HTTPException(502, {"code": e.code, "message": str(e)}) from e
+
+
+@app.post("/api/export-docx")
+def export_docx(req: ExportRequest) -> Response:
+    """Built in memory from the lawyer's edited text and returned; nothing is kept (ADR 0004)."""
+    name = re.sub(r"[^A-Za-z0-9._-]+", "-", req.filename).strip("-") or "petition.docx"
+    if not name.endswith(".docx"):
+        name += ".docx"
+    return Response(
+        to_docx(req.paragraphs),
+        media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        headers={"Content-Disposition": f'attachment; filename="{name}"'},
+    )
 
 
 @app.get("/api/ai-status")

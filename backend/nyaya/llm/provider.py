@@ -76,14 +76,16 @@ def ai_configured() -> bool:
 class ClaudeLLM:
     """Claude Opus 5.5 with structured outputs.
 
-    - effort "high": reading an FIR for a lawyer is judgment work.
+    - effort: "medium" by default. On the synthetic FIR, medium gave the same points and
+      section verdicts as high in 28 s instead of 37 s (one sample each; re-check on the gold
+      set, #14). Callers can pass effort="high".
     - Server-side fallback ("default"): if a request is declined by a safety classifier
       (possible with crime narratives), the API reruns it on a fallback model in the same call.
     """
 
     name = MODEL
 
-    def __init__(self, client: anthropic.Anthropic | None = None, effort: str = "high"):
+    def __init__(self, client: anthropic.Anthropic | None = None, effort: str = "medium"):
         self._client = client
         self.effort = effort
 

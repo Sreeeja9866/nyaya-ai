@@ -65,7 +65,9 @@ class CaseAnalysis(BaseModel):
     section_checks: list[SectionCheck]
     observations: list[Observation]
     questions_for_lawyer: list[str] = Field(
-        description="Only what the FIR does not answer and the bail petition needs.")
+        description="At most five optional details that would strengthen the petition, most "
+                    "useful first. Never custody, which accused is the client, or earlier "
+                    "bail applications: the app asks those itself.")
 
 
 # ---------------------------------------------------------------- what we return
@@ -115,8 +117,8 @@ Rules:
 - Every chronology item, allegation, section check and observation must carry a quote: \
 exact words copied from the FIR text, contiguous, at most 30 words, no ellipsis, no changes. \
 The quote is how the lawyer checks you, so choose the words that prove the point.
-- If the FIR does not state something the petition needs, do not guess: add it to \
-questions_for_lawyer instead.
+- If the FIR does not state something useful for the petition, do not guess: you may add \
+it to questions_for_lawyer instead.
 - Write plainly and briefly. No legal boilerplate, no explanations the lawyer does not need.
 - Do not cite judgments. Do not state punishments as fact.
 
@@ -131,9 +133,12 @@ active role, weapons, threats to the complainant or witnesses, injuries, large l
 - Section checks: for each section cited in the FIR, say briefly what offence it defines \
 and whether the allegations, as written, make out its ingredients. Use "unclear" when you \
 are not sure what the section covers.
-- Questions for the lawyer: typically custody status and date of arrest, criminal \
-antecedents, earlier bail applications, the accused's side of the story, health or family \
-circumstances. Ask only what the FIR does not already answer."""
+- Questions for the lawyer: optional, at most five, only what would genuinely strengthen \
+the petition and the FIR does not answer (for example criminal antecedents, the accused's \
+side of the story, local roots, documents in the accused's favour). The app already asks \
+which accused is the client, custody status and earlier bail applications: never ask those. \
+The petition is drafted without waiting for these answers, so ask nothing that is merely \
+nice to know."""
 
 
 def _fir_context(fir: CctnsFir | None) -> str:
@@ -207,6 +212,7 @@ class QuoteFinder:
 
 def analyse_case(doc: RawDocument, fir: CctnsFir | None, llm: LLM) -> CaseAnalysisResult:
     raw = llm.structured(system=SYSTEM, user=build_prompt(doc, fir), output=CaseAnalysis)
+    raw.questions_for_lawyer = raw.questions_for_lawyer[:5]
     finder = QuoteFinder(doc)
 
     def check(item, cls):

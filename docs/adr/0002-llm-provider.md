@@ -6,7 +6,9 @@ Status: **proposed** (implemented for development; confirm before the pilot).
 - **Claude Opus 5.5 (`claude-opus-5-5`) through the official Anthropic Python SDK.**
 - All AI calls go through one interface, `LLM.structured(system, user, output_model)`, in `backend/nyaya/llm/`. The rest of the code never imports the SDK, so the provider can change in one place. Tests use `FakeLLM`; no test calls the network.
 - **Structured outputs** (`messages.parse` with a Pydantic model): the answer always parses into the expected shape or the call fails loudly. No free-text parsing.
-- **Effort `high`**: reading an FIR for a lawyer is judgment work.
+- **Effort `medium`** (changed from `high`, December 2026). On the synthetic FIR, `high` took 36.7s and `medium` 27.9s for the analysis, with the same points, the same section verdicts and no unverified quotes (one sample each, so a first signal, not a benchmark). Lawyers use this to save time, so the faster setting wins while quality holds. Recheck on the gold set (#14).
+- **Waiting is hidden where possible.** With the lawyer's one-time consent, the analysis starts in the background as soon as the FIR is read; the draft waits for it only if it is still running. Measured end to end on the synthetic FIR: analysis about 24s, draft about 20s.
+- **Fast mode is off.** It is faster but costs twice as much per token; turn it on only as a deliberate choice.
 - **Server-side refusal fallback** (`fallbacks: "default"`): crime narratives can trip safety classifiers; a declined request is rerun on a fallback model inside the same call.
 
 ## Guardrails around the model

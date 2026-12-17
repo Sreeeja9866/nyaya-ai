@@ -130,10 +130,12 @@ This is a real project under active development, not a finished product.
 - PDF ingestion: page-numbered text from typed PDFs, with clear rejections for scanned, password-protected, damaged and mostly regional-language files, and per-page flags for mixed Telugu or Hindi text
 - Rule-based reader for the standard police FIR form (CCTNS): FIR details, sections, dates, complainant, accused, complaint and officer, each with the page and line it came from, plus the law-version check
 - AI case analysis (Claude Opus 5.5, structured outputs): summary, sequence of events, each accused's alleged role, whether each section fits the allegations, and points for and against bail. Every point quotes the FIR, and the code checks each quote against the FIR before showing it ([ADR 0002](docs/adr/0002-llm-provider.md))
-- A local test page that shows the FIR as a clean summary and the AI analysis, with every value linked to its page
-- 88 unit tests (the AI is replaced by a fake in tests; no test calls the network)
+- Bail petition draft from three clicks (who the client is, custody, earlier applications): the court heading, parties, section, custody, undertaking, declaration and prayer are filled in by rules, and the AI writes the facts and grounds in the advocate's style. Anything the FIR does not give is left as a highlighted [blank], never guessed. Each ground's quote is checked against the FIR, and grounds that rely on words not in the FIR are marked in red
+- An editable draft in the page, with a filing checklist, and a Word (.docx) download in court format (Times New Roman 12, 1.5 spacing)
+- A local test page that shows the FIR as a clean summary, the AI analysis and the draft, with every value linked to its page
+- 100 unit tests (the AI is replaced by a fake in tests; no test calls the network)
 
-**Designed, ticketed, not yet built:** lawyer fact confirmation, knowledge base and retriever, citation verifier, workflow graph, evaluation harness, chat frontend, drafting, Word export.
+**Designed, ticketed, not yet built:** lawyer fact confirmation, knowledge base and retriever, citation verifier, workflow graph, evaluation harness, chat frontend, follow-up edits by chat.
 
 **Open items needing legal input:** a check of 20 inferred rows and one disputed row in the section map, sample petitions for the template, test FIRs, and the set of landmark judgments to include.
 
@@ -163,7 +165,7 @@ uvicorn nyaya.api.app:app --port 8000
 
 Open http://127.0.0.1:8000, then upload a typed PDF or click "Try with a made-up FIR". Files are read in memory and never saved.
 
-The AI tab needs Claude API credentials: sign in with `ant auth login`, or put `ANTHROPIC_API_KEY=...` in `backend/.env` (gitignored). The AI step sends the FIR text to the Anthropic API, so use made-up or anonymised FIRs.
+The AI analysis and the bail petition need Claude API credentials: sign in with `ant auth login`, or put `ANTHROPIC_API_KEY=...` in `backend/.env` (gitignored). The AI step sends the FIR text to the Anthropic API, so use made-up or anonymised FIRs.
 
 ## Important notes
 

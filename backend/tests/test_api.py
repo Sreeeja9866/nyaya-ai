@@ -81,6 +81,38 @@ def test_analyse_not_configured_returns_setup_help():
     assert r.status_code == 503 and r.json()["detail"]["code"] == "not_configured"
 
 
+def test_draft_and_export():
+    from nyaya.api.app import get_llm
+    from nyaya.devtools.sample_analysis import CANNED_BODY
+    from nyaya.llm.fake import FakeLLM
+
+    body = post(sample()).json()
+    app.dependency_overrides[get_llm] = lambda: FakeLLM(CANNED_BODY)
+    try:
+        r = client.post("/api/draft", json={
+            "document": body["document"], "fir": body["fir"], "procedure": "BNSS",
+            "choices": {"clients": [2], "custody": "not_arrested", "earlier_application": "none"},
+        })
+    finally:
+        app.dependency_overrides.clear()
+    assert r.status_code == 200
+    d = r.json()
+    assert d["petition_type"] == "anticipatory" and d["provision"] == "Section 482 BNSS"
+    x = client.post("/api/export-docx", json={"paragraphs": d["paragraphs"],
+                                              "filename": "FIR 0123/2024 draft"})
+    assert x.status_code == 200
+    assert x.headers["content-disposition"] == 'attachment; filename="FIR-0123-2024-draft.docx"'
+    assert x.content[:2] == b"PK"  # a .docx is a zip
+
+
+def test_draft_needs_standard_form():
+    body = post(make_pdf(["An ordinary typed letter with enough words to read. " * 4])).json()
+    r = client.post("/api/draft", json={
+        "document": body["document"],
+        "choices": {"clients": [1], "custody": "in_custody", "earlier_application": "none"}})
+    assert r.status_code == 422 and r.json()["detail"]["code"] == "no_form"
+
+
 def test_ai_status():
     r = client.get("/api/ai-status").json()
     assert r["model"] == "claude-opus-5-5" and isinstance(r["configured"], bool)

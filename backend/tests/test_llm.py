@@ -30,7 +30,7 @@ def test_success_and_request_shape():
     kw = calls[0]
     assert kw["model"] == "claude-opus-5-5"
     assert kw["output_format"] is Out
-    assert kw["output_config"] == {"effort": "high"}
+    assert kw["output_config"] == {"effort": "medium"}
     assert kw["fallbacks"] == "default"
     assert kw["betas"] == ["server-side-fallback-2026-07-01"]
     assert kw["messages"] == [{"role": "user", "content": "u"}]
