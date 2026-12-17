@@ -31,6 +31,11 @@
   .page { margin-top:14px; }
   .page h3 { font-size:13px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted);
              margin:0 0 6px; }
+  .tlabel { font-size:13px; color:var(--muted); margin:12px 0 6px; }
+  .twrap { overflow-x:auto; }
+  table { border-collapse:collapse; font-size:13px; background:#fff; }
+  th, td { border:1px solid var(--line); padding:5px 8px; text-align:left; vertical-align:top; }
+  th { background:#f1efeb; font-weight:600; }
   main.wide { max-width: 1100px; }
   main.wide .page pre { white-space: pre; overflow-x: auto; }
   .page pre { margin:0; white-space:pre-wrap; word-wrap:break-word; background:#fbfaf8;
@@ -56,7 +61,8 @@
         <option value="remand_report">Remand report</option>
         <option value="other">Other document</option>
       </select>
-      <label class="note"><input type="checkbox" id="layout"> Keep page layout (tables)</label>
+      <label class="note"><input type="checkbox" id="tables" checked> Detect tables</label>
+      <label class="note"><input type="checkbox" id="layout"> Keep page spacing</label>
       <button id="go" disabled>Read PDF</button>
       <a href="/sample-fir.pdf">Download a made-up FIR to try</a>
     </div>
@@ -99,6 +105,7 @@
     body.append("file", chosen);
     body.append("kind", $("kind").value);
     body.append("layout", $("layout").checked ? "true" : "false");
+    body.append("tables", $("tables").checked ? "true" : "false");
     try {
       const res = await fetch("/api/ingest", { method: "POST", body });
       const data = await res.json();
@@ -114,7 +121,21 @@
       data.warnings.forEach((w) => $("warnings").append(el("p", "warn", w)));
       data.pages.forEach((p) => {
         const box = el("div", "page");
-        box.append(el("h3", "", `Page ${p.number}`), el("pre", "", p.text || "(no text)"));
+        box.append(el("h3", "", `Page ${p.number}`));
+        (p.tables || []).forEach((t, i) => {
+          box.append(el("p", "tlabel", `Table ${i + 1} (${t.length} rows)`));
+          const wrap = el("div", "twrap");
+          const table = el("table");
+          t.forEach((row, r) => {
+            const tr = el("tr");
+            row.forEach((cell) => tr.append(el(r === 0 ? "th" : "td", "", cell)));
+            table.append(tr);
+          });
+          wrap.append(table);
+          box.append(wrap);
+        });
+        if ((p.tables || []).length) box.append(el("p", "tlabel", "Full page text"));
+        box.append(el("pre", "", p.text || "(no text)"));
         $("pages").append(box);
       });
     } catch (e) {

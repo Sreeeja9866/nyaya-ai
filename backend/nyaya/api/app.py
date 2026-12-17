@@ -36,9 +36,10 @@ async def ingest_upload(
     file: Annotated[UploadFile, File()],
     kind: Annotated[DocKind, Form()] = "fir",
     layout: Annotated[bool, Form()] = False,
+    tables: Annotated[bool, Form()] = False,
 ) -> RawDocument:
     data = await file.read(DEFAULT_LIMITS.max_bytes + 1)
     try:
-        return ingest(data, file.filename or "upload.pdf", kind, layout=layout)
+        return ingest(data, file.filename or "upload.pdf", kind, layout=layout, tables=tables)
     except IngestError as e:
         raise HTTPException(422, {"code": e.code, "message": str(e)}) from e

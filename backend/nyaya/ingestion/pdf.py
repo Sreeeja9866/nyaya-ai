@@ -23,6 +23,8 @@ from typing import Literal
 from pydantic import BaseModel
 from pypdf import PdfReader
 
+from nyaya.ingestion.tables import extract_tables
+
 DocKind = Literal["fir", "remand_report", "other"]
 
 
@@ -44,6 +46,7 @@ class Page(BaseModel):
     text: str
     has_text: bool
     indic_share: float = 0.0  # share of letters in Indic scripts
+    tables: list[list[list[str]]] = []  # ruled tables on this page; first row usually headers
 
 
 class RawDocument(BaseModel):
@@ -97,8 +100,10 @@ def ingest(
     kind: DocKind = "fir",
     limits: IngestLimits = DEFAULT_LIMITS,
     layout: bool = False,
+    tables: bool = False,
 ) -> RawDocument:
-    """layout=True keeps the page's spacing so table columns stay aligned (CCTNS forms)."""
+    """layout=True keeps the page's spacing. tables=True also detects ruled tables
+    (CCTNS forms) so values stay attached to their column headings."""
     if isinstance(source, (str, Path)):
         path = Path(source)
         if path.stat().st_size > limits.max_bytes:
@@ -150,6 +155,12 @@ def ingest(
         )
 
     warnings = [f"Page {p} has no readable text and was skipped." for p in empty]
+    if tables:
+        try:
+            for page, found in zip(pages, extract_tables(data), strict=True):
+                page.tables = found
+        except Exception:  # noqa: BLE001 - tables are a bonus; never fail ingestion over them
+            warnings.append("Tables could not be detected. The plain text is still complete.")
     warnings += [
         f"Page {p.number} contains regional-language text that version 0.1 cannot read. "
         "Please check this page yourself."
