@@ -46,6 +46,52 @@ def test_offence_after_fir_is_flagged():
     assert resolve(AUG, JUNE).needs_confirmation == ("dates_inconsistent",)
 
 
+def test_straddle_with_bns_fir_preselects_bns_but_still_asks():
+    r = resolve(JUNE, AUG, fir_acts=["BNS", "BNS"])
+    assert r.substantive is None
+    assert r.suggested_substantive is Regime.NEW
+    assert r.needs_confirmation == ("substantive_regime",)
+
+
+def test_straddle_with_ipc_fir_has_no_preselection():
+    assert resolve(JUNE, AUG, fir_acts=["IPC"]).suggested_substantive is None
+
+
+def test_straddle_with_mixed_fir_has_no_preselection():
+    assert resolve(JUNE, AUG, fir_acts=["IPC", "BNS"]).suggested_substantive is None
+
+
+def test_continuing_offence_follows_fir_date():
+    r = resolve(date(2024, 5, 1), date(2024, 9, 1), offence_end_date=date(2024, 8, 15))
+    assert (r.substantive, r.procedural, r.needs_confirmation) == (Regime.NEW, Regime.NEW, ())
+
+
+def test_continuing_offence_without_fir_date_asks_only_for_fir_date():
+    r = resolve(date(2024, 5, 1), None, offence_end_date=date(2024, 8, 15))
+    assert r.substantive is None and r.needs_confirmation == ("fir_date",)
+
+
+def test_offence_period_entirely_before_cutover_is_not_continuing():
+    r = resolve(date(2024, 3, 1), AUG, offence_end_date=date(2024, 6, 1))
+    assert r.needs_confirmation == ("substantive_regime",)
+
+
+def test_end_before_start_is_flagged():
+    r = resolve(AUG, date(2024, 9, 1), offence_end_date=JUNE)
+    assert r.needs_confirmation == ("dates_inconsistent",)
+
+
+def test_pre_fir_anticipatory_is_bnss_and_does_not_ask_for_fir_date():
+    r = resolve(date(2026, 11, 1), None, pre_fir=True)
+    assert (r.substantive, r.procedural, r.needs_confirmation) == (Regime.NEW, Regime.NEW, ())
+
+
+def test_pre_fir_with_old_offence_asks_substantive():
+    r = resolve(JUNE, None, pre_fir=True)
+    assert r.procedural is Regime.NEW
+    assert r.needs_confirmation == ("substantive_regime",)
+
+
 def test_ipc_sections_in_new_case_are_converted_and_confirmed():
     out = normalise_sections([("IPC", "420"), ("IPC", "34")], Regime.NEW)
     assert [(s.act, s.section) for s in out] == [("BNS", "318"), ("BNS", "3(5)")]

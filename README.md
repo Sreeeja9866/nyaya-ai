@@ -75,7 +75,7 @@ Full design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Interesting engineering decisions
 
-- **Two legal regimes, not one.** The original design picked the old or new law from the offence date alone. After review with a practising advocate, the procedural code (CrPC vs BNSS, which holds the bail sections) follows the FIR registration date, so an older FIR keeps CrPC even when bail is heard later. Where the offence predates 1 July 2024 but the FIR does not, the answer is not settled, so the resolver asks the lawyer instead of choosing. Sections written under the other code are converted and each conversion is confirmed: [ADR 0001](docs/adr/0001-regime-split.md), [advocate review](docs/advocate-review-2026-12.md).
+- **Two legal regimes, not one.** The original design picked the old or new law from the offence date alone. After review with a practising advocate, the procedural code (CrPC vs BNSS, which holds the bail sections) follows the FIR registration date, so an older FIR keeps CrPC even when bail is heard later. Where the offence predates 1 July 2024 but the FIR does not, the resolver asks the lawyer, pre-selecting BNS only when the FIR itself cites BNS offences. An offence that continues across the cut-over follows the FIR date. Sections written under the other code are converted and each conversion is confirmed: [ADR 0001](docs/adr/0001-regime-split.md), [advocate review](docs/advocate-review-2026-12.md).
 - **Erase after download.** Case data (FIR, facts, drafts) is deleted once the lawyer downloads the petition; only content-free metrics remain: [ADR 0004](docs/adr/0004-erase-after-download.md).
 - **Unknown beats a plausible guess.** The data model makes it impossible to represent a fact with no source and no `unknown` flag. A value must cite its page and quote, or be explicitly unknown ([casefacts.py](backend/nyaya/models/casefacts.py)).
 - **Chat interface, fixed workflow.** Typing "just draft it" cannot skip fact confirmation, and a follow-up edit cannot skip citation verification. The workflow rules live in the backend, not in the UI.
@@ -99,7 +99,7 @@ Full design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 | Time to a review-ready draft | At least 60% faster than the manual baseline |
 | Latency | Extraction under 30 seconds, full draft under 2 minutes after facts are confirmed |
 
-**Scope of v0.1.** Regular and anticipatory bail petitions only, for one court and state to begin with, from typed (not scanned) English-language FIRs, supported by the main criminal codes and a small curated set of 10 to 20 landmark bail judgments. Output is an editable Word file.
+**Scope of v0.1.** Regular and anticipatory bail petitions only, starting with Sessions Courts in Telangana, from typed (not scanned) English-language FIRs, supported by the main criminal codes and a small curated set of 10 to 20 landmark bail judgments. Output is an editable Word file.
 
 **Deliberately out of scope for now:** scanned, handwritten or regional-language FIRs; other petition types; filing with the court; predicting bail outcomes; use by the general public; model fine-tuning; fully autonomous multi-agent workflows.
 
@@ -125,13 +125,13 @@ This is a real project under active development, not a finished product.
 **Built and tested**
 - Project scaffold with CI (lint and tests on every push)
 - `CaseFacts` schema with source-or-unknown validation
-- Law Version Resolver updated with the advocate's rules, including "ask, don't guess" for missing dates and unsettled cases
+- Law Version Resolver built on two rounds of advocate review: FIR-date procedural rule, continuing offences, anticipatory bail before an FIR, and "ask, don't guess" for missing dates and unsettled cases
 - Section-mapping table of 42 bail-relevant sections from the advocate's list, each marked as advocate-given, inferred or disputed, plus conversion of sections cited under the wrong code
-- 23 unit tests
+- 36 unit tests
 
 **Designed, ticketed, not yet built:** PDF ingestion, FIR extraction, knowledge base and retriever, citation verifier, workflow graph, evaluation harness, chat frontend, drafting, Word export.
 
-**Open items needing legal input:** confirmation of the regime rule, a verified section map, the first court and template to support, and the set of landmark judgments to include.
+**Open items needing legal input:** a check of 20 inferred rows and one disputed row in the section map, sample petitions for the template, test FIRs, and the set of landmark judgments to include.
 
 Roadmap and tickets: [project board](https://github.com/users/Sreeeja9866/projects/7) and [issues](https://github.com/Sreeeja9866/nyaya-ai/issues). Milestone 1 builds the core engine; Milestone 2 builds the chat UI and drafting.
 
