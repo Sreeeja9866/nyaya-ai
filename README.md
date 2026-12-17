@@ -126,7 +126,8 @@ This is a real project under active development, not a finished product.
 - Project scaffold with CI (lint and tests on every push)
 - `CaseFacts` schema with source-or-unknown validation
 - Law Version Resolver built on two rounds of advocate review: FIR-date procedural rule, continuing offences, anticipatory bail before an FIR, and "ask, don't guess" for missing dates and unsettled cases
-- Section-mapping table of 42 bail-relevant sections from the advocate's list, each marked as advocate-given, inferred or disputed, plus conversion of sections cited under the wrong code
+- Section-mapping table of 42 bail-relevant sections from the advocate's list, down to the sub-section, with 41 of 42 rows checked against the official BPR&D correspondence tables ([verification](docs/section-map-verification.md)), plus conversion of sections cited under the wrong code
+- Gold set of five synthetic FIRs and a staged evaluation (form, law, analysis, draft); the form and law stages gate CI ([results](docs/evals.md))
 - PDF ingestion: page-numbered text from typed PDFs, with clear rejections for scanned, password-protected, damaged and mostly regional-language files, and per-page flags for mixed Telugu or Hindi text
 - Rule-based reader for the standard police FIR form (CCTNS): FIR details, sections, dates, complainant, accused, complaint and officer, each with the page and line it came from, plus the law-version check
 - AI case analysis (Claude Opus 5.5, structured outputs): summary, sequence of events, each accused's alleged role, whether each section fits the allegations, and points for and against bail. Every point quotes the FIR, and the code checks each quote against the FIR before showing it ([ADR 0002](docs/adr/0002-llm-provider.md))
@@ -135,7 +136,7 @@ This is a real project under active development, not a finished product.
 - A pilot page that shows the FIR as a clean summary, the AI analysis and the draft, with every value linked to its page
 - Pilot readiness: invite codes and a daily AI limit per tester, a privacy notice and one-time agreement (with a warning not to upload sexual-offence or POCSO FIRs), drafts saved only in the lawyer's browser and erased on download or after 7 days, and a feedback form. Usage records hold counts and timings, never case content
 - Container image built and smoke-tested in CI, with a [deployment guide](docs/deploy.md) for Google Cloud Run in Mumbai
-- 109 unit tests (the AI is replaced by a fake in tests; no test calls the network)
+- 122 unit tests (the AI is replaced by a fake in tests; no test calls the network)
 
 **Designed, ticketed, not yet built:** lawyer fact confirmation, knowledge base and retriever, citation verifier, workflow graph, evaluation harness, chat frontend, follow-up edits by chat.
 

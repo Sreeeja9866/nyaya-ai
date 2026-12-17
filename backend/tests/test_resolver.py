@@ -94,7 +94,7 @@ def test_pre_fir_with_old_offence_asks_substantive():
 
 def test_ipc_sections_in_new_case_are_converted_and_confirmed():
     out = normalise_sections([("IPC", "420"), ("IPC", "34")], Regime.NEW)
-    assert [(s.act, s.section) for s in out] == [("BNS", "318"), ("BNS", "3(5)")]
+    assert [(s.act, s.section) for s in out] == [("BNS", "318(4)"), ("BNS", "3(5)")]
     assert all(s.needs_confirmation for s in out)
 
 

@@ -1,43 +1,43 @@
-old_act,old_section,new_act,new_section,title,kind,status,note
-CrPC,437,BNSS,480,Regular bail (Magistrate),procedural,advocate,
-CrPC,438,BNSS,482,Anticipatory bail,procedural,advocate,
-CrPC,439,BNSS,483,Regular bail (Sessions Court / High Court),procedural,advocate,
-CrPC,167(2),BNSS,187(3),Default / statutory bail,procedural,advocate,
-CrPC,436,BNSS,478,Bail in bailable offences,procedural,advocate,
-CrPC,41A,BNSS,35(3),Notice of appearance,procedural,advocate,
-CrPC,50,BNSS,47,Grounds of arrest,procedural,advocate,
-CrPC,57,BNSS,58,24-hour production rule,procedural,advocate,
-CrPC,440,BNSS,484,Bail bonds,procedural,inferred,advocate listed 440-441 / 484-485 as a group
-CrPC,441,BNSS,485,Bond of accused and sureties,procedural,inferred,advocate listed 440-441 / 484-485 as a group
-IPC,302,BNS,103,Murder,offence,advocate,
-IPC,304,BNS,105,Culpable homicide not amounting to murder,offence,advocate,
-IPC,307,BNS,109,Attempt to murder,offence,advocate,
-IPC,323,BNS,115,Voluntarily causing hurt,offence,inferred,advocate listed 323-326 / 115-118 as a group
-IPC,324,BNS,118,Hurt by dangerous weapons or means,offence,inferred,advocate listed 323-326 / 115-118 as a group
-IPC,325,BNS,117,Voluntarily causing grievous hurt,offence,inferred,advocate listed 323-326 / 115-118 as a group
-IPC,326,BNS,118,Grievous hurt by dangerous weapons or means,offence,inferred,advocate listed 323-326 / 115-118 as a group
-IPC,341,BNS,126,Wrongful restraint,offence,inferred,advocate listed 341-342 / 126-127 as a group
-IPC,342,BNS,127,Wrongful confinement,offence,inferred,advocate listed 341-342 / 126-127 as a group
-IPC,506,BNS,351,Criminal intimidation,offence,advocate,
-IPC,379,BNS,303,Theft,offence,advocate,
-IPC,392,BNS,309,Robbery,offence,inferred,advocate listed 392-395 / 309-310 as a group
-IPC,395,BNS,310,Dacoity,offence,inferred,advocate listed 392-395 / 309-310 as a group
-IPC,406,BNS,316,Criminal breach of trust,offence,advocate,
-IPC,409,BNS,316,Criminal breach of trust by public servant or banker,offence,advocate,
-IPC,420,BNS,318,Cheating,offence,advocate,
-IPC,465,BNS,336,Forgery,offence,inferred,advocate listed 465-471 / 336-340 as a group
-IPC,467,BNS,338,Forgery of valuable security or will,offence,inferred,advocate listed 465-471 / 336-340 as a group
-IPC,468,BNS,336,Forgery for purpose of cheating,offence,inferred,advocate listed 465-471 / 336-340 as a group
-IPC,471,BNS,340,Using a forged document as genuine,offence,inferred,advocate listed 465-471 / 336-340 as a group
-IPC,498A,BNS,85,Cruelty by husband or relatives,offence,advocate,
-IPC,304B,BNS,80,Dowry death,offence,advocate,
-IPC,376,BNS,64,Rape,offence,advocate,
-IPC,354,BNS,74,Outraging modesty of a woman,offence,inferred,advocate listed 354-354A / 74-75 as a group
-IPC,354A,BNS,75,Sexual harassment,offence,inferred,advocate listed 354-354A / 74-75 as a group
-IPC,34,BNS,3(5),Common intention,offence,advocate,
-IPC,143,BNS,189,Unlawful assembly,offence,inferred,advocate listed 143-149 / 189-191 as a group
-IPC,147,BNS,191,Rioting,offence,inferred,advocate listed 143-149 / 189-191 as a group
-IPC,148,BNS,191,Rioting armed with deadly weapon,offence,inferred,advocate listed 143-149 / 189-191 as a group
-IPC,149,BNS,190,Common object of unlawful assembly,offence,inferred,advocate listed 143-149 / 189-191 as a group
-IPC,120B,BNS,61,Criminal conspiracy,offence,advocate,
-IPC,109,BNS,49,Punishment of abetment,offence,disputed,advocate listed BNS 45 / IPC 109; BNS 45 appears to correspond to IPC 107 (definition) and BNS 49 to IPC 109 (punishment). Needs advocate check.
+old_act,old_section,new_act,new_section,title,kind,status,verified,note
+CrPC,437,BNSS,480,Regular bail (Magistrate),procedural,advocate,BPR&D,
+CrPC,438,BNSS,482,Anticipatory bail,procedural,advocate,BPR&D,
+CrPC,439,BNSS,483,Regular bail (Sessions Court / High Court),procedural,advocate,BPR&D,
+CrPC,167(2),BNSS,187(3),Default / statutory bail,procedural,advocate,BPR&D section,BPR&D table maps CrPC 167 to BNSS 187; the sub-section is the advocate's
+CrPC,436,BNSS,478,Bail in bailable offences,procedural,advocate,BPR&D,
+CrPC,41A,BNSS,35(3),Notice of appearance,procedural,advocate,BPR&D section,BPR&D table maps CrPC 41 and 41A to BNSS 35; the sub-section is the advocate's
+CrPC,50,BNSS,47,Grounds of arrest,procedural,advocate,BPR&D,
+CrPC,57,BNSS,58,24-hour production rule,procedural,advocate,BPR&D,
+CrPC,440,BNSS,484,Bail bonds,procedural,official,BPR&D,advocate listed 440-441 / 484-485 as a group
+CrPC,441,BNSS,485,Bond of accused and sureties,procedural,official,BPR&D,advocate listed 440-441 / 484-485 as a group
+IPC,302,BNS,103(1),Murder,offence,advocate,BPR&D,
+IPC,304,BNS,105,Culpable homicide not amounting to murder,offence,advocate,BPR&D,
+IPC,307,BNS,109,Attempt to murder,offence,advocate,BPR&D,
+IPC,323,BNS,115(2),Voluntarily causing hurt,offence,official,BPR&D,advocate listed 323-326 / 115-118 as a group
+IPC,324,BNS,118(1),Hurt by dangerous weapons or means,offence,official,BPR&D,advocate listed 323-326 / 115-118 as a group
+IPC,325,BNS,117(2),Voluntarily causing grievous hurt,offence,official,BPR&D,advocate listed 323-326 / 115-118 as a group
+IPC,326,BNS,118(2),Grievous hurt by dangerous weapons or means,offence,official,BPR&D,advocate listed 323-326 / 115-118 as a group
+IPC,341,BNS,126(2),Wrongful restraint,offence,official,BPR&D,advocate listed 341-342 / 126-127 as a group
+IPC,342,BNS,127(2),Wrongful confinement,offence,official,BPR&D,advocate listed 341-342 / 126-127 as a group
+IPC,506,BNS,351(2),Criminal intimidation,offence,advocate,BPR&D,BPR&D table maps IPC 506 to BNS 351(2) and 351(3) (the graver form)
+IPC,379,BNS,303(2),Theft,offence,advocate,BPR&D,
+IPC,392,BNS,309(4),Robbery,offence,official,BPR&D,advocate listed 392-395 / 309-310 as a group
+IPC,395,BNS,310(2),Dacoity,offence,official,BPR&D,advocate listed 392-395 / 309-310 as a group
+IPC,406,BNS,316(2),Criminal breach of trust,offence,advocate,BPR&D,
+IPC,409,BNS,316(5),Criminal breach of trust by public servant or banker,offence,advocate,BPR&D,
+IPC,420,BNS,318(4),Cheating,offence,advocate,BPR&D,
+IPC,465,BNS,336(2),Forgery,offence,official,BPR&D,advocate listed 465-471 / 336-340 as a group
+IPC,467,BNS,338,Forgery of valuable security or will,offence,official,BPR&D,advocate listed 465-471 / 336-340 as a group
+IPC,468,BNS,336(3),Forgery for purpose of cheating,offence,official,BPR&D,advocate listed 465-471 / 336-340 as a group
+IPC,471,BNS,340(2),Using a forged document as genuine,offence,official,BPR&D,advocate listed 465-471 / 336-340 as a group
+IPC,498A,BNS,85,Cruelty by husband or relatives,offence,advocate,BPR&D,
+IPC,304B,BNS,80,Dowry death,offence,advocate,BPR&D,
+IPC,376,BNS,64,Rape,offence,advocate,BPR&D,BPR&D table maps IPC 376(1) and 376(2) to BNS 64
+IPC,354,BNS,74,Outraging modesty of a woman,offence,official,BPR&D,advocate listed 354-354A / 74-75 as a group
+IPC,354A,BNS,75,Sexual harassment,offence,official,BPR&D,advocate listed 354-354A / 74-75 as a group
+IPC,34,BNS,3(5),Common intention,offence,advocate,BPR&D,
+IPC,143,BNS,189(2),Unlawful assembly (being a member),offence,inferred,,"BPR&D table lists IPC 142 against BNS 189(2), which now carries the punishment IPC 143 gave; IPC 143 is not listed by number. Needs advocate check."
+IPC,147,BNS,191(2),Rioting,offence,official,BPR&D,advocate listed 143-149 / 189-191 as a group
+IPC,148,BNS,191(3),Rioting armed with deadly weapon,offence,official,BPR&D,advocate listed 143-149 / 189-191 as a group
+IPC,149,BNS,190,Common object of unlawful assembly,offence,official,BPR&D,advocate listed 143-149 / 189-191 as a group
+IPC,120B,BNS,61(2),Criminal conspiracy,offence,advocate,BPR&D,
+IPC,109,BNS,49,Punishment of abetment,offence,official,BPR&D,"Advocate listed BNS 45 / IPC 109. BPR&D table: BNS 45 = IPC 107 (abetment of a thing), BNS 49 = IPC 109 (punishment). Confirm with the advocate (F4)."
