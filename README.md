@@ -128,8 +128,9 @@ This is a real project under active development, not a finished product.
 - Law Version Resolver built on two rounds of advocate review: FIR-date procedural rule, continuing offences, anticipatory bail before an FIR, and "ask, don't guess" for missing dates and unsettled cases
 - Section-mapping table of 42 bail-relevant sections from the advocate's list, each marked as advocate-given, inferred or disputed, plus conversion of sections cited under the wrong code
 - PDF ingestion: page-numbered text from typed PDFs, with clear rejections for scanned, password-protected, damaged and mostly regional-language files, and per-page flags for mixed Telugu or Hindi text
-- A local test page for uploading a PDF and seeing what the system reads
-- 53 unit tests
+- Rule-based reader for the standard police FIR form (CCTNS): FIR details, sections, dates, complainant, accused, complaint and officer, each with the page and line it came from, plus the law-version check
+- A local test page that shows the FIR as a clean summary, with every value linked to its page
+- 70 unit tests
 
 **Designed, ticketed, not yet built:** FIR extraction, knowledge base and retriever, citation verifier, workflow graph, evaluation harness, chat frontend, drafting, Word export.
 

@@ -134,7 +134,11 @@ def normalise_sections(
     out: list[NormalisedSection] = []
     for act, sec in sections:
         written = (act, sec)
-        if act in sm.REGIME_INDEPENDENT_ACTS:
+        if not act:
+            out.append(NormalisedSection(act, sec, written, True,
+                                         "The FIR does not say which act this section is from."))
+        elif act not in sm.OLD_ACTS | sm.NEW_ACTS:
+            # Only IPC/CrPC/IEA were replaced in 2024; every other act is kept as written.
             out.append(NormalisedSection(act, sec, written, False))
         elif substantive is None:
             out.append(NormalisedSection(act, sec, written, True, "Law version not decided yet."))

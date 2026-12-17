@@ -3,148 +3,459 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Nyaya AI · PDF reading test</title>
+<title>Nyaya AI · Read an FIR</title>
 <style>
-  :root { --bg:#faf9f7; --card:#fff; --ink:#1f1e1c; --muted:#6b6862; --line:#e6e3de;
-          --accent:#2f5d8a; --ok:#2e7d4f; --warn:#9a6700; --bad:#b3261e; }
-  * { box-sizing: border-box; }
+  :root {
+    --bg:#f7f6f3; --card:#ffffff; --ink:#1c1b19; --muted:#6f6b64; --faint:#a29d94;
+    --line:#e7e4de; --soft:#f2f0ec; --accent:#2f5d8a; --accent-soft:#eaf1f8;
+    --ok:#2e7d4f; --ok-soft:#e8f4ec; --warn:#8a5a00; --warn-soft:#fdf4e3; --bad:#b3261e;
+    --bad-soft:#fbeceb; --radius:14px;
+  }
+  * { box-sizing:border-box; }
   body { margin:0; background:var(--bg); color:var(--ink);
-         font:15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  main { max-width: 760px; margin: 48px auto; padding: 0 20px; }
-  h1 { font-size: 22px; margin: 0 0 4px; }
-  .sub { color: var(--muted); margin: 0 0 24px; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; }
-  .drop { border:1.5px dashed var(--line); border-radius:10px; padding:28px; text-align:center;
-          cursor:pointer; transition: border-color .15s, background .15s; }
-  .drop.over, .drop:hover { border-color: var(--accent); background:#f4f7fa; }
-  .drop strong { display:block; margin-bottom:4px; }
-  .row { display:flex; gap:12px; align-items:center; margin-top:14px; flex-wrap:wrap; }
-  select, button { font:inherit; padding:7px 12px; border-radius:8px; border:1px solid var(--line);
-                   background:#fff; }
-  button { background:var(--accent); color:#fff; border-color:var(--accent); cursor:pointer; }
-  button:disabled { opacity:.5; cursor:default; }
-  a { color: var(--accent); }
-  .note { color:var(--muted); font-size:13px; }
-  #status { margin:20px 0 8px; font-weight:600; }
-  #status.ok { color:var(--ok); } #status.bad { color:var(--bad); }
-  .warn { color:var(--warn); font-size:14px; margin:4px 0; }
-  .page { margin-top:14px; }
-  .page h3 { font-size:13px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted);
-             margin:0 0 6px; }
-  .tlabel { font-size:13px; color:var(--muted); margin:12px 0 6px; }
-  .twrap { overflow-x:auto; }
-  table { border-collapse:collapse; font-size:13px; background:#fff; }
-  th, td { border:1px solid var(--line); padding:5px 8px; text-align:left; vertical-align:top; }
-  th { background:#f1efeb; font-weight:600; }
-  main.wide { max-width: 1100px; }
-  main.wide .page pre { white-space: pre; overflow-x: auto; }
-  .page pre { margin:0; white-space:pre-wrap; word-wrap:break-word; background:#fbfaf8;
-              border:1px solid var(--line); border-radius:8px; padding:12px;
-              font:13px/1.5 ui-monospace, Consolas, monospace; }
+         font:15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width:1040px; margin:0 auto; padding:40px 24px 80px; }
+  .brand { display:flex; align-items:baseline; gap:10px; margin-bottom:4px; }
+  .brand h1 { font-size:22px; margin:0; letter-spacing:-.01em; }
+  .tag { font-size:12px; color:var(--muted); background:var(--soft); border:1px solid var(--line);
+         padding:2px 8px; border-radius:999px; }
+  .sub { color:var(--muted); margin:0 0 24px; max-width:680px; }
+
+  /* upload */
+  .upload { background:var(--card); border:1px solid var(--line); border-radius:var(--radius);
+            padding:18px; display:grid; grid-template-columns:1fr auto; gap:14px; align-items:center; }
+  .drop { display:flex; align-items:center; gap:14px; border:1.5px dashed #d5d1c9; border-radius:10px;
+          padding:14px 16px; cursor:pointer; transition:border-color .15s, background .15s; }
+  .drop:hover, .drop.over { border-color:var(--accent); background:var(--accent-soft); }
+  .drop .icon { width:36px; height:36px; border-radius:8px; background:var(--soft); display:grid;
+                place-items:center; color:var(--muted); flex:none; }
+  .drop strong { display:block; font-size:14px; }
+  .drop span { font-size:13px; color:var(--muted); }
+  .controls { display:flex; gap:10px; align-items:center; }
+  select, button { font:inherit; font-size:14px; padding:8px 12px; border-radius:9px;
+                   border:1px solid var(--line); background:#fff; color:var(--ink); }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; cursor:pointer;
+                   padding:8px 18px; font-weight:600; }
+  button.primary:disabled { opacity:.45; cursor:default; }
+  .below { grid-column:1 / -1; display:flex; gap:18px; flex-wrap:wrap; align-items:center;
+           font-size:13px; color:var(--muted); }
+  .below a { color:var(--accent); }
+  details.adv summary { cursor:pointer; }
+  details.adv label { margin-left:12px; }
+
+  /* status */
+  .status { margin:22px 0 0; padding:12px 14px; border-radius:10px; font-size:14px; display:none; }
+  .status.show { display:block; }
+  .status.bad { background:var(--bad-soft); color:var(--bad); }
+  .status.busy { background:var(--soft); color:var(--muted); }
+  .warns { margin-top:10px; }
+  .warn { background:var(--warn-soft); color:var(--warn); padding:8px 12px; border-radius:8px;
+          font-size:13px; margin-top:6px; }
+
+  /* hero */
+  .hero { margin:28px 0 6px; display:flex; justify-content:space-between; gap:20px;
+          align-items:flex-end; flex-wrap:wrap; }
+  .hero h2 { margin:0; font-size:26px; letter-spacing:-.01em; }
+  .hero .meta { color:var(--muted); margin-top:2px; }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; }
+  .chip { font-size:12px; padding:3px 10px; border-radius:999px; background:var(--soft);
+          border:1px solid var(--line); color:var(--muted); white-space:nowrap; }
+  .chip.ok { background:var(--ok-soft); border-color:#cfe6d7; color:var(--ok); }
+
+  /* tabs */
+  .tabs { display:flex; gap:4px; border-bottom:1px solid var(--line); margin:18px 0 20px; }
+  .tabs button { border:none; background:none; border-radius:0; padding:10px 14px; color:var(--muted);
+                 cursor:pointer; border-bottom:2px solid transparent; margin-bottom:-1px; }
+  .tabs button.on { color:var(--ink); border-bottom-color:var(--ink); font-weight:600; }
+  .pane { display:none; } .pane.on { display:block; }
+
+  /* cards */
+  .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(340px, 1fr)); gap:16px;
+          align-items:start; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:var(--radius);
+          padding:18px 20px; }
+  .card h3 { margin:0 0 12px; font-size:13px; text-transform:uppercase; letter-spacing:.06em;
+             color:var(--muted); font-weight:600; }
+  .card.law { border-color:#c9dbec; background:linear-gradient(#fbfdff, #fff); grid-column:1 / -1; }
+  .row { display:grid; grid-template-columns:150px 1fr auto; gap:10px; padding:7px 0;
+         border-top:1px solid var(--soft); align-items:baseline; }
+  .row:first-of-type { border-top:none; }
+  .row .k { color:var(--muted); font-size:13px; }
+  .row .v { font-weight:500; overflow-wrap:anywhere; }
+  .row .v.none { color:var(--faint); font-weight:400; font-style:italic; }
+  .pg { font-size:11px; color:var(--accent); background:var(--accent-soft); border:none;
+        border-radius:6px; padding:1px 6px; cursor:pointer; font-weight:600; }
+  .pg:hover { background:#d9e7f4; }
+  .person + .person { margin-top:14px; padding-top:14px; border-top:1px dashed var(--line); }
+  .person .who { font-weight:600; margin-bottom:4px; }
+  .person .who .chip { margin-left:6px; }
+
+  .law-top { display:flex; gap:28px; flex-wrap:wrap; margin-bottom:12px; }
+  .law-top .big { font-size:22px; font-weight:650; }
+  .law-top .lbl { font-size:12px; color:var(--muted); }
+  .law-top .pending .big { color:var(--warn); }
+  .law-top .pending .lbl { color:var(--warn); }
+  .sec-chips { display:flex; gap:6px; flex-wrap:wrap; margin:4px 0 2px; }
+  .sec { font-size:13px; padding:4px 10px; border-radius:8px; background:var(--soft);
+         border:1px solid var(--line); font-weight:600; }
+  .sec.ask { background:var(--warn-soft); border-color:#f0dcb2; color:var(--warn); }
+  .ask-box { background:var(--warn-soft); color:var(--warn); border-radius:10px; padding:10px 12px;
+             font-size:14px; margin-top:10px; }
+  .muted { color:var(--muted); font-size:13px; }
+  .missing { margin-top:16px; }
+
+  /* complaint */
+  .story { font-size:16px; line-height:1.75; max-width:720px; }
+  .story p { margin:0 0 6px; }
+
+  /* pages */
+  details.page { background:var(--card); border:1px solid var(--line); border-radius:12px;
+                 margin-bottom:10px; }
+  details.page summary { padding:12px 16px; cursor:pointer; font-weight:600; }
+  details.page .body { padding:0 16px 16px; }
+  details.page pre { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; background:#fbfaf8;
+                     border:1px solid var(--line); border-radius:8px; padding:12px;
+                     font:13px/1.55 ui-monospace, Consolas, monospace; }
+  details.page.flash { box-shadow:0 0 0 3px #c9dbec; transition:box-shadow .3s; }
+  table { border-collapse:collapse; font-size:13px; margin:0 0 12px; }
+  th, td { border:1px solid var(--line); padding:4px 8px; text-align:left; }
+  th { background:var(--soft); }
+  .empty { color:var(--muted); padding:30px; text-align:center; }
+  @media (max-width:640px) { .upload { grid-template-columns:1fr; } .row { grid-template-columns:110px 1fr auto; } }
 </style>
 </head>
 <body>
 <main>
-  <h1>Nyaya AI · PDF reading test</h1>
-  <p class="sub">Developer test page for step 1 of the pipeline: reading the FIR. It shows the text
-    the system gets from each page. Fact extraction and drafting are not built yet.</p>
+  <div class="brand"><h1>Nyaya AI</h1><span class="tag">Developer preview · Step 1: read the FIR</span></div>
+  <p class="sub">Upload a typed FIR. The standard police FIR form is read field by field with fixed
+    rules (no AI yet), and every value links back to the page it came from.</p>
 
-  <div class="card">
+  <div class="upload">
     <label class="drop" id="drop">
-      <strong>Drop a PDF here or click to choose</strong>
-      <span class="note" id="fname">Typed PDFs only. Up to 20 MB.</span>
+      <span class="icon">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/></svg>
+      </span>
+      <span><strong id="fname">Choose a PDF or drop it here</strong><span>Typed PDFs only, up to 20 MB</span></span>
       <input type="file" id="file" accept="application/pdf,.pdf" hidden>
     </label>
-    <div class="row">
-      <select id="kind">
+    <div class="controls">
+      <select id="kind" aria-label="Document type">
         <option value="fir">FIR</option>
         <option value="remand_report">Remand report</option>
         <option value="other">Other document</option>
       </select>
-      <label class="note"><input type="checkbox" id="tables" checked> Detect tables</label>
-      <label class="note"><input type="checkbox" id="layout"> Keep page spacing</label>
-      <button id="go" disabled>Read PDF</button>
-      <a href="/sample-fir.pdf">Download a made-up FIR to try</a>
+      <button class="primary" id="go" disabled>Read</button>
     </div>
-    <p class="note">Runs only on this computer. The file is read in memory and not saved.</p>
+    <div class="below">
+      <a href="#" id="demo">Try with a made-up FIR</a>
+      <a href="/sample-fir.pdf">Download it</a>
+      <span>Runs only on this computer. Files are read in memory and not saved.</span>
+      <details class="adv"><summary>Options</summary>
+        <label><input type="checkbox" id="tables"> Detect tables</label>
+        <label><input type="checkbox" id="layout"> Keep page spacing</label>
+      </details>
+    </div>
   </div>
 
-  <div id="status"></div>
-  <div id="warnings"></div>
-  <div id="pages"></div>
+  <div class="status" id="status"></div>
+  <div id="result"></div>
 </main>
+
 <script>
-  const $ = (id) => document.getElementById(id);
-  let chosen = null;
-  function pick(f) {
-    chosen = f || null;
-    $("fname").textContent = chosen ? chosen.name : "Typed PDFs only. Up to 20 MB.";
+const $ = (id) => document.getElementById(id);
+let chosen = null;
+
+function el(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text !== undefined && text !== null) n.textContent = text;
+  return n;
+}
+function pick(f) {
+  chosen = f || null;
+  $("fname").textContent = chosen ? chosen.name : "Choose a PDF or drop it here";
+  $("go").disabled = !chosen;
+}
+$("file").addEventListener("change", (e) => pick(e.target.files[0]));
+const drop = $("drop");
+["dragenter", "dragover"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", (e) => pick(e.dataTransfer.files[0]));
+
+function status(kind, text) {
+  const s = $("status");
+  s.className = "status show " + kind;
+  s.textContent = text;
+}
+
+/* ---------- small builders ---------- */
+function pageTag(f) {
+  const b = el("button", "pg", "p." + f.page);
+  b.title = `Page ${f.page}: "${f.quote}"`;
+  b.addEventListener("click", () => openPage(f.page));
+  return b;
+}
+function row(label, f, opts = {}) {
+  const r = el("div", "row");
+  r.append(el("div", "k", label));
+  if (f && f.value) {
+    r.append(el("div", "v", opts.fmt ? opts.fmt(f.value) : f.value), pageTag(f));
+  } else {
+    r.append(el("div", "v none", "Not stated in the FIR"), el("span"));
+  }
+  return r;
+}
+function card(title, cls) {
+  const c = el("section", "card" + (cls ? " " + cls : ""));
+  c.append(el("h3", "", title));
+  return c;
+}
+const dt = (v) => v.replace(/^(\d{2})-(\d{2})-(\d{4})\s*(\d{2}:\d{2})?(:\d{2})?$/, (m, d, mo, y, t) => {
+  const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  return `${+d} ${months[+mo - 1] || mo} ${y}${t ? ", " + t : ""}`;
+});
+
+/* ---------- tabs ---------- */
+function tabs(names) {
+  const bar = el("div", "tabs");
+  const panes = {};
+  names.forEach(([key, label]) => {
+    const b = el("button", "", label);
+    b.dataset.key = key;
+    b.addEventListener("click", () => show(key));
+    bar.append(b);
+    panes[key] = el("div", "pane");
+  });
+  function show(key) {
+    bar.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.key === key));
+    Object.entries(panes).forEach(([k, p]) => p.classList.toggle("on", k === key));
+  }
+  return { bar, panes, show };
+}
+let showTab = () => {};
+function openPage(n) {
+  showTab("pages");
+  const d = document.querySelector(`details.page[data-page="${n}"]`);
+  if (!d) return;
+  d.open = true;
+  d.scrollIntoView({ behavior: "smooth", block: "start" });
+  d.classList.add("flash");
+  setTimeout(() => d.classList.remove("flash"), 1200);
+}
+
+/* ---------- sections of the summary ---------- */
+function lawCard(law, fir) {
+  const c = card("Law version", "law");
+  const top = el("div", "law-top");
+  const block = (big, lbl) => { const d = el("div"); d.append(el("div", "big", big), el("div", "lbl", lbl)); return d; };
+  const offences = law.offences
+    ? block(law.offences, "Offences")
+    : law.suggested_offences
+      ? block(law.suggested_offences, "Offences · pre-selected, please confirm")
+      : block("IPC or BNS", "Offences · your choice");
+  if (!law.offences) offences.classList.add("pending");
+  top.append(offences, block(law.procedure || "Needs FIR date", "Procedure"));
+  if (law.regular_bail) top.append(block(law.regular_bail, "Regular bail"));
+  if (law.anticipatory_bail) top.append(block(law.anticipatory_bail, "Anticipatory bail"));
+  c.append(top);
+
+  if (law.sections.length) {
+    const chips = el("div", "sec-chips");
+    law.sections.forEach((s) => {
+      const label = `${s.act || "Act?"} ${s.section}`.trim();
+      const chip = el("span", "sec" + (s.needs_confirmation ? " ask" : ""), label);
+      if (s.reason) chip.title = s.reason;
+      chips.append(chip);
+    });
+    c.append(chips);
+  }
+  if (fir.acts_sections) {
+    const w = el("div", "muted");
+    w.append(document.createTextNode("As written in the FIR: " + fir.acts_sections.value + " "), pageTag(fir.acts_sections));
+    c.append(w);
+  }
+  law.questions.forEach((q) => c.append(el("div", "ask-box", q)));
+  // Until the offence code is chosen, every section is pending; one question covers that.
+  const flagged = law.offences ? law.sections.filter((s) => s.needs_confirmation && s.reason) : [];
+  flagged.forEach((s) => c.append(el("div", "ask-box", `${s.as_written}: ${s.reason}`)));
+  return c;
+}
+
+function caseCard(f) {
+  const c = card("Case");
+  c.append(
+    row("FIR number", f.fir_number),
+    row("Registered", f.fir_date, { fmt: dt }),
+    row("Police station", f.police_station),
+    row("District", f.district),
+    row("Information received", f.information_received, { fmt: dt }),
+    row("Type of information", f.information_type),
+    row("GD entry", f.gd_entry),
+    row("Sent to court", f.dispatched_to_court, { fmt: dt }),
+  );
+  return c;
+}
+function offenceCard(f) {
+  const c = card("Offence");
+  c.append(
+    row("From", f.occurrence_from, { fmt: dt }),
+    row("To", f.occurrence_to, { fmt: dt }),
+    row("Day", f.occurrence_day),
+    row("Place", f.place_address),
+    row("From police station", f.place_distance),
+    row("Property involved", f.properties),
+    row("Value", f.property_value),
+  );
+  return c;
+}
+function personRows(p, wrap, roleLabel) {
+  const who = el("div", "who", p.name ? p.name.value : "Name not stated");
+  if (roleLabel) who.append(el("span", "chip", roleLabel));
+  wrap.append(
+    who,
+    row("Father / husband", p.relative_name),
+    row("Age", p.age),
+  );
+  if (roleLabel) wrap.append(row("Gender", p.gender));  // the complainant section has no gender field
+  wrap.append(row("Occupation", p.occupation), row("Caste", p.caste), row("Address", p.address));
+}
+function complainantCard(f) {
+  const c = card("Complainant");
+  if (!f.complainant) { c.append(el("div", "muted", "Not found")); return c; }
+  const w = el("div", "person"); personRows(f.complainant, w); c.append(w);
+  return c;
+}
+function accusedCard(f) {
+  const c = card(`Accused (${f.accused.length})`);
+  if (!f.accused.length) { c.append(el("div", "muted", "No accused details found")); return c; }
+  f.accused.forEach((p) => { const w = el("div", "person"); personRows(p, w, "A-" + (p.serial || "?")); c.append(w); });
+  return c;
+}
+function officerCard(f) {
+  const c = card("Investigating officer");
+  c.append(row("Name", f.officer_name), row("Rank", f.officer_rank));
+  return c;
+}
+
+function complaintPane(f, pane) {
+  const c = card("Contents of the complaint");
+  if (f.complaint) {
+    const s = el("div", "story");
+    s.append(el("p", "", f.complaint.value));
+    c.append(s);
+    const src = el("div", "muted"); src.append(document.createTextNode("From "), pageTag(f.complaint)); c.append(src);
+  } else c.append(el("div", "muted", "Not found in this FIR"));
+  pane.append(c);
+  if (f.delay_reason) {
+    const d = card("Reason for delay in reporting");
+    d.style.marginTop = "16px";
+    const s = el("div", "story"); s.append(el("p", "", f.delay_reason.value)); d.append(s);
+    const src = el("div", "muted"); src.append(document.createTextNode("From "), pageTag(f.delay_reason)); d.append(src);
+    pane.append(d);
+  }
+}
+
+function pagesPane(doc, pane) {
+  doc.pages.forEach((p) => {
+    const d = el("details", "page");
+    d.dataset.page = p.number;
+    d.append(el("summary", "", `Page ${p.number}` + (p.has_text ? "" : " · no readable text")));
+    const body = el("div", "body");
+    (p.tables || []).forEach((t) => {
+      const table = el("table");
+      t.forEach((r, i) => { const tr = el("tr"); r.forEach((cell) => tr.append(el(i ? "td" : "th", "", cell))); table.append(tr); });
+      body.append(table);
+    });
+    body.append(el("pre", "", p.text || "(no text)"));
+    d.append(body);
+    pane.append(d);
+  });
+}
+
+/* ---------- render ---------- */
+function render(data) {
+  const out = $("result");
+  out.replaceChildren();
+  const doc = data.document, f = data.fir;
+  const read = doc.pages.filter((p) => p.has_text).length;
+
+  const hero = el("div", "hero");
+  const left = el("div");
+  if (f && f.fir_number) {
+    left.append(el("h2", "", "FIR " + f.fir_number.value));
+    const bits = [f.police_station && f.police_station.value + " PS", f.district && f.district.value,
+                  f.fir_date && "registered " + dt(f.fir_date.value)].filter(Boolean);
+    left.append(el("div", "meta", bits.join(" · ")));
+  } else {
+    left.append(el("h2", "", doc.name));
+    left.append(el("div", "meta", f ? "Standard FIR form" : "Not the standard police FIR form: showing the page text only"));
+  }
+  const chips = el("div", "chips");
+  chips.append(el("span", "chip", `${read} of ${doc.page_count} pages read`));
+  if (f) chips.append(el("span", "chip ok", "Standard FIR form"), el("span", "chip", "Read by rules · no AI"));
+  hero.append(left, chips);
+  out.append(hero);
+
+  if (doc.warnings.length) {
+    const w = el("div", "warns");
+    doc.warnings.forEach((t) => w.append(el("div", "warn", t)));
+    out.append(w);
+  }
+
+  const t = f ? tabs([["summary", "Summary"], ["complaint", "Complaint"], ["pages", "Page text"]])
+              : tabs([["pages", "Page text"]]);
+  showTab = t.show;
+  out.append(t.bar);
+  Object.values(t.panes).forEach((p) => out.append(p));
+
+  if (f) {
+    const grid = el("div", "grid");
+    if (data.law) grid.append(lawCard(data.law, f));
+    grid.append(caseCard(f), offenceCard(f), complainantCard(f), accusedCard(f), officerCard(f));
+    t.panes.summary.append(grid);
+    if (f.missing.length) {
+      const m = el("div", "missing");
+      m.append(el("div", "ask-box", "Not found in this FIR, please check: " + f.missing.join(", ")));
+      t.panes.summary.append(m);
+    }
+    complaintPane(f, t.panes.complaint);
+  }
+  pagesPane(doc, t.panes.pages);
+  t.show(f ? "summary" : "pages");
+}
+
+async function tryDemo() {
+  const blob = await (await fetch("/sample-fir.pdf")).blob();
+  pick(new File([blob], "synthetic-fir.pdf", { type: "application/pdf" }));
+  $("kind").value = "fir";
+  readNow();
+}
+$("demo").addEventListener("click", (e) => { e.preventDefault(); tryDemo(); });
+if (new URLSearchParams(location.search).has("demo")) tryDemo();
+
+$("go").addEventListener("click", () => readNow());
+async function readNow() {
+  if (!chosen) return;
+  $("result").replaceChildren();
+  status("busy", "Reading…");
+  $("go").disabled = true;
+  const body = new FormData();
+  body.append("file", chosen);
+  body.append("kind", $("kind").value);
+  body.append("layout", $("layout").checked ? "true" : "false");
+  body.append("tables", $("tables").checked ? "true" : "false");
+  try {
+    const res = await fetch("/api/ingest", { method: "POST", body });
+    const data = await res.json();
+    if (!res.ok) { status("bad", (data.detail && data.detail.message) || "Something went wrong."); return; }
+    $("status").className = "status";
+    render(data);
+  } catch (e) {
+    status("bad", "Could not reach the server. Is it still running?");
+  } finally {
     $("go").disabled = !chosen;
   }
-  $("file").addEventListener("change", (e) => pick(e.target.files[0]));
-  const drop = $("drop");
-  ["dragenter", "dragover"].forEach((t) => drop.addEventListener(t, (e) => {
-    e.preventDefault(); drop.classList.add("over"); }));
-  ["dragleave", "drop"].forEach((t) => drop.addEventListener(t, (e) => {
-    e.preventDefault(); drop.classList.remove("over"); }));
-  drop.addEventListener("drop", (e) => pick(e.dataTransfer.files[0]));
-
-  function el(tag, cls, text) {
-    const n = document.createElement(tag);
-    if (cls) n.className = cls;
-    if (text !== undefined) n.textContent = text;
-    return n;
-  }
-
-  $("go").addEventListener("click", async () => {
-    const status = $("status");
-    $("warnings").replaceChildren(); $("pages").replaceChildren();
-    status.className = ""; status.textContent = "Reading…";
-    $("go").disabled = true;
-    const body = new FormData();
-    body.append("file", chosen);
-    body.append("kind", $("kind").value);
-    body.append("layout", $("layout").checked ? "true" : "false");
-    body.append("tables", $("tables").checked ? "true" : "false");
-    try {
-      const res = await fetch("/api/ingest", { method: "POST", body });
-      const data = await res.json();
-      if (!res.ok) {
-        status.className = "bad";
-        status.textContent = (data.detail && data.detail.message) || "Something went wrong.";
-        return;
-      }
-      document.querySelector("main").classList.toggle("wide", $("layout").checked);
-      const read = data.pages.filter((p) => p.has_text).length;
-      status.className = "ok";
-      status.textContent = `Read ${read} of ${data.pages.length} page(s) from ${data.name}.`;
-      data.warnings.forEach((w) => $("warnings").append(el("p", "warn", w)));
-      data.pages.forEach((p) => {
-        const box = el("div", "page");
-        box.append(el("h3", "", `Page ${p.number}`));
-        (p.tables || []).forEach((t, i) => {
-          box.append(el("p", "tlabel", `Table ${i + 1} (${t.length} rows)`));
-          const wrap = el("div", "twrap");
-          const table = el("table");
-          t.forEach((row, r) => {
-            const tr = el("tr");
-            row.forEach((cell) => tr.append(el(r === 0 ? "th" : "td", "", cell)));
-            table.append(tr);
-          });
-          wrap.append(table);
-          box.append(wrap);
-        });
-        if ((p.tables || []).length) box.append(el("p", "tlabel", "Full page text"));
-        box.append(el("pre", "", p.text || "(no text)"));
-        $("pages").append(box);
-      });
-    } catch (e) {
-      status.className = "bad";
-      status.textContent = "Could not reach the server. Is it still running?";
-    } finally {
-      $("go").disabled = !chosen;
-    }
-  });
+}
 </script>
 </body>
 </html>

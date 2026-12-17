@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import hashlib
 import io
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
@@ -136,7 +137,7 @@ def ingest(
 
     pages = []
     for i, t in enumerate(raw, start=1):
-        text = _clean(t)
+        text = _clean(t, collapse_spaces=not layout)
         pages.append(Page(number=i, text=text, has_text=len(text) >= limits.min_page_chars,
                           indic_share=indic_share(text)))
 
@@ -194,8 +195,17 @@ def _joined(pages: list[Page]) -> str:
     return "\n\n".join(p.text for p in pages)
 
 
-def _clean(text: str) -> str:
-    lines = [ln.rstrip() for ln in text.replace("\r\n", "\n").split("\n")]
+_SPACES = re.compile(r"[ \t ]+")
+
+
+def _clean(text: str, collapse_spaces: bool = True) -> str:
+    """Normalise line endings, drop blank-line runs and, unless keeping the page layout,
+    collapse the wide gaps that justified PDF text produces."""
+    lines = text.replace("\r\n", "\n").split("\n")
+    if collapse_spaces:
+        lines = [_SPACES.sub(" ", ln).strip() for ln in lines]
+    else:
+        lines = [ln.rstrip() for ln in lines]
     out: list[str] = []
     for ln in lines:  # collapse runs of blank lines
         if ln or (out and out[-1]):
