@@ -127,9 +127,11 @@ This is a real project under active development, not a finished product.
 - `CaseFacts` schema with source-or-unknown validation
 - Law Version Resolver built on two rounds of advocate review: FIR-date procedural rule, continuing offences, anticipatory bail before an FIR, and "ask, don't guess" for missing dates and unsettled cases
 - Section-mapping table of 42 bail-relevant sections from the advocate's list, each marked as advocate-given, inferred or disputed, plus conversion of sections cited under the wrong code
-- 36 unit tests
+- PDF ingestion: page-numbered text from typed PDFs, with clear rejections for scanned, password-protected, damaged and mostly regional-language files, and per-page flags for mixed Telugu or Hindi text
+- A local test page for uploading a PDF and seeing what the system reads
+- 53 unit tests
 
-**Designed, ticketed, not yet built:** PDF ingestion, FIR extraction, knowledge base and retriever, citation verifier, workflow graph, evaluation harness, chat frontend, drafting, Word export.
+**Designed, ticketed, not yet built:** FIR extraction, knowledge base and retriever, citation verifier, workflow graph, evaluation harness, chat frontend, drafting, Word export.
 
 **Open items needing legal input:** a check of 20 inferred rows and one disputed row in the section map, sample petitions for the template, test FIRs, and the set of landmark judgments to include.
 
@@ -148,6 +150,16 @@ py -3.12 -m venv .venv
 pip install -e ".[dev]"
 pytest
 ```
+
+## Try the PDF reading step locally
+
+```
+cd backend
+.venv\Scripts\activate
+uvicorn nyaya.api.app:app --port 8000
+```
+
+Open http://127.0.0.1:8000, then upload a typed PDF or download the made-up FIR from the page. Files are read in memory and never saved.
 
 ## Important notes
 

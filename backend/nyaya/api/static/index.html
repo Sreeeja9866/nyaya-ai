@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nyaya AI · PDF reading test</title>
+<style>
+  :root { --bg:#faf9f7; --card:#fff; --ink:#1f1e1c; --muted:#6b6862; --line:#e6e3de;
+          --accent:#2f5d8a; --ok:#2e7d4f; --warn:#9a6700; --bad:#b3261e; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink);
+         font:15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 760px; margin: 48px auto; padding: 0 20px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; }
+  .drop { border:1.5px dashed var(--line); border-radius:10px; padding:28px; text-align:center;
+          cursor:pointer; transition: border-color .15s, background .15s; }
+  .drop.over, .drop:hover { border-color: var(--accent); background:#f4f7fa; }
+  .drop strong { display:block; margin-bottom:4px; }
+  .row { display:flex; gap:12px; align-items:center; margin-top:14px; flex-wrap:wrap; }
+  select, button { font:inherit; padding:7px 12px; border-radius:8px; border:1px solid var(--line);
+                   background:#fff; }
+  button { background:var(--accent); color:#fff; border-color:var(--accent); cursor:pointer; }
+  button:disabled { opacity:.5; cursor:default; }
+  a { color: var(--accent); }
+  .note { color:var(--muted); font-size:13px; }
+  #status { margin:20px 0 8px; font-weight:600; }
+  #status.ok { color:var(--ok); } #status.bad { color:var(--bad); }
+  .warn { color:var(--warn); font-size:14px; margin:4px 0; }
+  .page { margin-top:14px; }
+  .page h3 { font-size:13px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted);
+             margin:0 0 6px; }
+  .page pre { margin:0; white-space:pre-wrap; word-wrap:break-word; background:#fbfaf8;
+              border:1px solid var(--line); border-radius:8px; padding:12px;
+              font:13px/1.5 ui-monospace, Consolas, monospace; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Nyaya AI · PDF reading test</h1>
+  <p class="sub">Developer test page for step 1 of the pipeline: reading the FIR. It shows the text
+    the system gets from each page. Fact extraction and drafting are not built yet.</p>
+
+  <div class="card">
+    <label class="drop" id="drop">
+      <strong>Drop a PDF here or click to choose</strong>
+      <span class="note" id="fname">Typed PDFs only. Up to 20 MB.</span>
+      <input type="file" id="file" accept="application/pdf,.pdf" hidden>
+    </label>
+    <div class="row">
+      <select id="kind">
+        <option value="fir">FIR</option>
+        <option value="remand_report">Remand report</option>
+        <option value="other">Other document</option>
+      </select>
+      <button id="go" disabled>Read PDF</button>
+      <a href="/sample-fir.pdf">Download a made-up FIR to try</a>
+    </div>
+    <p class="note">Runs only on this computer. The file is read in memory and not saved.</p>
+  </div>
+
+  <div id="status"></div>
+  <div id="warnings"></div>
+  <div id="pages"></div>
+</main>
+<script>
+  const $ = (id) => document.getElementById(id);
+  let chosen = null;
+  function pick(f) {
+    chosen = f || null;
+    $("fname").textContent = chosen ? chosen.name : "Typed PDFs only. Up to 20 MB.";
+    $("go").disabled = !chosen;
+  }
+  $("file").addEventListener("change", (e) => pick(e.target.files[0]));
+  const drop = $("drop");
+  ["dragenter", "dragover"].forEach((t) => drop.addEventListener(t, (e) => {
+    e.preventDefault(); drop.classList.add("over"); }));
+  ["dragleave", "drop"].forEach((t) => drop.addEventListener(t, (e) => {
+    e.preventDefault(); drop.classList.remove("over"); }));
+  drop.addEventListener("drop", (e) => pick(e.dataTransfer.files[0]));
+
+  function el(tag, cls, text) {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined) n.textContent = text;
+    return n;
+  }
+
+  $("go").addEventListener("click", async () => {
+    const status = $("status");
+    $("warnings").replaceChildren(); $("pages").replaceChildren();
+    status.className = ""; status.textContent = "Reading…";
+    $("go").disabled = true;
+    const body = new FormData();
+    body.append("file", chosen);
+    body.append("kind", $("kind").value);
+    try {
+      const res = await fetch("/api/ingest", { method: "POST", body });
+      const data = await res.json();
+      if (!res.ok) {
+        status.className = "bad";
+        status.textContent = (data.detail && data.detail.message) || "Something went wrong.";
+        return;
+      }
+      const read = data.pages.filter((p) => p.has_text).length;
+      status.className = "ok";
+      status.textContent = `Read ${read} of ${data.pages.length} page(s) from ${data.name}.`;
+      data.warnings.forEach((w) => $("warnings").append(el("p", "warn", w)));
+      data.pages.forEach((p) => {
+        const box = el("div", "page");
+        box.append(el("h3", "", `Page ${p.number}`), el("pre", "", p.text || "(no text)"));
+        $("pages").append(box);
+      });
+    } catch (e) {
+      status.className = "bad";
+      status.textContent = "Could not reach the server. Is it still running?";
+    } finally {
+      $("go").disabled = !chosen;
+    }
+  });
+</script>
+</body>
+</html>
