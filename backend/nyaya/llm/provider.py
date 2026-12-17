@@ -88,6 +88,7 @@ class ClaudeLLM:
     def __init__(self, client: anthropic.Anthropic | None = None, effort: str = "medium"):
         self._client = client
         self.effort = effort
+        self.usage: list[dict] = []  # one entry per call: model and token counts (no content)
 
     def structured(self, *, system: str, user: str, output: type[T]) -> T:
         _load_env_file()
@@ -118,6 +119,13 @@ class ClaudeLLM:
         except anthropic.APIStatusError as e:
             raise LLMError(f"The AI service returned an error ({e.status_code}).") from e
 
+        u = response.usage
+        self.usage.append({
+            "model": getattr(response, "model", MODEL),
+            "input": u.input_tokens,
+            "output": u.output_tokens,
+            "cache_read": getattr(u, "cache_read_input_tokens", 0) or 0,
+        })
         if response.stop_reason == "refusal":
             raise LLMRefused("The AI declined to analyse this document.")
         if response.stop_reason == "max_tokens":

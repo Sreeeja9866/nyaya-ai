@@ -213,6 +213,13 @@ class ExportRequest(BaseModel):
     filename: str = "bail-petition-draft.docx"
 
 
+def _tokens(llm: LLM) -> dict:
+    """Token counts of the calls just made (ClaudeLLM records them; fakes do not)."""
+    usage = getattr(llm, "usage", None) or []
+    return {"tokens_in": sum(u["input"] for u in usage),
+            "tokens_out": sum(u["output"] for u in usage)} if usage else {}
+
+
 def _ai_errors(e: LLMError) -> HTTPException:
     status = 503 if isinstance(e, LLMNotConfigured) else 422 if isinstance(e, LLMRefused) else 502
     return HTTPException(status, {"code": e.code, "message": str(e)})
@@ -231,7 +238,7 @@ def draft(req: DraftRequest, llm: Annotated[LLM, Depends(get_llm)], who: AiCall)
         raise _ai_errors(e) from e
     record("draft", who, seconds=round(time.monotonic() - t, 1), petition_type=d.petition_type,
            grounds=len(d.ground_sources), unverified=d.unverified_quotes,
-           with_analysis=req.analysis is not None)
+           with_analysis=req.analysis is not None, **_tokens(llm))
     return d
 
 
@@ -264,5 +271,5 @@ def analyse(req: AnalyseRequest, llm: Annotated[LLM, Depends(get_llm)],
         record("analysis_failed", who, code=e.code)
         raise _ai_errors(e) from e
     record("analysis", who, seconds=round(time.monotonic() - t, 1),
-           unverified=a.unverified_quotes, points=len(a.observations))
+           unverified=a.unverified_quotes, points=len(a.observations), **_tokens(llm))
     return a

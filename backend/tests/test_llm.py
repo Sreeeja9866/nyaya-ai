@@ -17,7 +17,9 @@ def stub_client(stop_reason="end_turn", parsed=None, raises=None):
         calls.append(kwargs)
         if raises:
             raise raises
-        return SimpleNamespace(stop_reason=stop_reason, parsed_output=parsed)
+        return SimpleNamespace(stop_reason=stop_reason, parsed_output=parsed,
+                               model="claude-opus-5-5",
+                               usage=SimpleNamespace(input_tokens=1200, output_tokens=300))
 
     client = SimpleNamespace(beta=SimpleNamespace(messages=SimpleNamespace(parse=parse)))
     return client, calls
@@ -34,6 +36,14 @@ def test_success_and_request_shape():
     assert kw["fallbacks"] == "default"
     assert kw["betas"] == ["server-side-fallback-2026-07-01"]
     assert kw["messages"] == [{"role": "user", "content": "u"}]
+
+
+def test_usage_recorded_without_content():
+    client, _ = stub_client(parsed=Out(answer="ok"))
+    llm = ClaudeLLM(client=client)
+    llm.structured(system="s", user="u", output=Out)
+    assert llm.usage == [{"model": "claude-opus-5-5", "input": 1200, "output": 300,
+                          "cache_read": 0}]
 
 
 def test_refusal():

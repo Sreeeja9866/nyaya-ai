@@ -21,5 +21,5 @@ Status: **proposed** (implemented for development; confirm before the pilot).
 - Before the pilot: confirm the API data-retention terms that apply to the account (zero data retention where available), and record the result here.
 
 ## Open
-- Cost and latency per FIR, measured on the gold set (#14).
+- Cost and latency per FIR: first measurement on the gold set is $0.12 and 39 s per FIR for analysis plus draft ([docs/evals.md](../evals.md)). The pilot logs token counts per call to measure this on real FIRs.
 - Whether a cheaper model is good enough for parts of the pipeline, measured, not assumed.
