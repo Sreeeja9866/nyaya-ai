@@ -132,8 +132,10 @@ This is a real project under active development, not a finished product.
 - AI case analysis (Claude Opus 5.5, structured outputs): summary, sequence of events, each accused's alleged role, whether each section fits the allegations, and points for and against bail. Every point quotes the FIR, and the code checks each quote against the FIR before showing it ([ADR 0002](docs/adr/0002-llm-provider.md))
 - Bail petition draft from three clicks (who the client is, custody, earlier applications): the court heading, parties, section, custody, undertaking, declaration and prayer are filled in by rules, and the AI writes the facts and grounds in the advocate's style. Anything the FIR does not give is left as a highlighted [blank], never guessed. Each ground's quote is checked against the FIR, and grounds that rely on words not in the FIR are marked in red
 - An editable draft in the page, with a filing checklist, and a Word (.docx) download in court format (Times New Roman 12, 1.5 spacing)
-- A local test page that shows the FIR as a clean summary, the AI analysis and the draft, with every value linked to its page
-- 100 unit tests (the AI is replaced by a fake in tests; no test calls the network)
+- A pilot page that shows the FIR as a clean summary, the AI analysis and the draft, with every value linked to its page
+- Pilot readiness: invite codes and a daily AI limit per tester, a privacy notice and one-time agreement (with a warning not to upload sexual-offence or POCSO FIRs), drafts saved only in the lawyer's browser and erased on download or after 7 days, and a feedback form. Usage records hold counts and timings, never case content
+- Container image built and smoke-tested in CI, with a [deployment guide](docs/deploy.md) for Google Cloud Run in Mumbai
+- 109 unit tests (the AI is replaced by a fake in tests; no test calls the network)
 
 **Designed, ticketed, not yet built:** lawyer fact confirmation, knowledge base and retriever, citation verifier, workflow graph, evaluation harness, chat frontend, follow-up edits by chat.
 

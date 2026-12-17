@@ -11,3 +11,18 @@ jobs:
       - run: pip install -e ".[dev]"
       - run: ruff check .
       - run: pytest
+  image:
+    runs-on: ubuntu-latest
+    needs: backend
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the container image
+        run: docker build -t nyaya:ci backend
+      - name: Smoke test the image
+        run: |
+          docker run -d --name nyaya -p 8080:8080 -e NYAYA_INVITE_CODES=ci:test-code nyaya:ci
+          for i in $(seq 1 30); do curl -fs localhost:8080/healthz && break; sleep 1; done
+          curl -fs localhost:8080/healthz
+          curl -fs localhost:8080/ | grep -q "Nyaya AI"
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST localhost:8080/api/feedback -H 'Content-Type: application/json' -d '{"useful":"yes"}')" = "401"
+          docker logs nyaya

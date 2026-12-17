@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nyaya AI · Privacy and how it works</title>
+<style>
+  body { margin:0; background:#f7f6f3; color:#1c1b19; font:16px/1.65 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width:720px; margin:0 auto; padding:40px 24px 80px; }
+  h1 { font-size:24px; margin:0 0 4px; } h2 { font-size:17px; margin:28px 0 6px; }
+  p, li { margin:0 0 8px; } ul { padding-left:20px; }
+  .warn { background:#fbeceb; color:#b3261e; border-radius:10px; padding:12px 14px; }
+  .muted { color:#6f6b64; font-size:14px; }
+  a { color:#2f5d8a; }
+</style>
+</head>
+<body>
+<main>
+  <p><a href="/">← Back to Nyaya AI</a></p>
+  <h1>Privacy and how it works</h1>
+  <p class="muted">Pilot version. Plain-language summary for the advocates testing Nyaya AI.</p>
+
+  <h2>What Nyaya AI is</h2>
+  <p>It reads a typed FIR and writes a first draft of a bail petition for an advocate to review.
+    It is not legal advice. The advocate checks, edits and is responsible for everything that is filed.</p>
+
+  <h2>Where your FIR goes</h2>
+  <ul>
+    <li><strong>Our server</strong> reads the PDF in memory to answer your request, then drops it.
+      FIRs, extracted facts and drafts are not saved on our server or in any database.</li>
+    <li><strong>Anthropic's Claude API</strong> receives the FIR text when you run the AI analysis or the draft.
+      Under Anthropic's commercial terms, API data is not used to train its models by default.
+      The period for which Anthropic keeps API requests for this pilot account is being confirmed
+      and will be written here before the pilot starts.</li>
+    <li><strong>Your own browser</strong> keeps your draft and your edits so a refresh does not lose them.
+      That copy is erased when you download the Word file, and after 7 days in any case.</li>
+  </ul>
+
+  <h2>What we do keep</h2>
+  <p>Counts and timings only, to see whether the tool helps: for example how many pages an FIR had,
+    how long the draft took, how many grounds it had, and your feedback ratings. These records never
+    contain FIR text, names or the draft. If you write a feedback comment, please leave out names and case details.</p>
+
+  <h2 id="sensitive">Cases not to upload</h2>
+  <p class="warn">Do not upload FIRs in rape, sexual-assault or POCSO cases. The law protects the
+    identity of the victim in these cases, and the FIR names them.</p>
+
+  <h2>What to check in every draft</h2>
+  <ul>
+    <li>Every ground quotes the FIR, and the app checks that the quote is really there. Grounds marked in red rely on words that are not in the FIR.</li>
+    <li>Section descriptions in the analysis are the AI's general knowledge, not yet checked against the statute text.</li>
+    <li>The draft cites no judgments yet. Add any you rely on yourself.</li>
+    <li>Fill every highlighted [blank]: the app leaves blanks rather than guess.</li>
+  </ul>
+
+  <h2>Questions</h2>
+  <p>Contact the person who invited you to the pilot.</p>
+</main>
+</body>
+</html>

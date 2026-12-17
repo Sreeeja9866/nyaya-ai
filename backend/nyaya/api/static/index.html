@@ -12,6 +12,8 @@
     --bad-soft:#fbeceb; --radius:14px;
   }
   * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  a { color:var(--accent); }
   body { margin:0; background:var(--bg); color:var(--ink);
          font:15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
   main { max-width:1040px; margin:0 auto; padding:40px 24px 80px; }
@@ -201,17 +203,53 @@
            margin:20px auto 0; max-width:820px; }
   .checklist { list-style:none; margin:0; padding:0; }
   .checklist li { display:flex; gap:8px; padding:5px 0; font-size:14px; }
+
+  /* pilot: welcome, footer, restore, feedback */
+  .welcome { margin-bottom:16px; max-width:720px; }
+  .welcome-list { margin:0 0 8px; padding-left:20px; } .welcome-list li { margin:6px 0; }
+  .bad-text { color:var(--bad); }
+  .code-row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:12px; }
+  .code-row input, .fb input, .fb textarea { font:inherit; font-size:14px; padding:7px 10px;
+    border:1px solid var(--line); border-radius:9px; }
+  .foot { margin-top:48px; font-size:13px; color:var(--muted); text-align:center; }
+  .foot a { color:var(--accent); }
+  .restore { display:flex; gap:12px; align-items:center; flex-wrap:wrap; background:var(--warn-soft);
+             color:var(--warn); border-radius:10px; padding:10px 14px; font-size:14px; margin-top:16px; }
+  .restore span { flex:1; } .restore button { cursor:pointer; padding:5px 12px; }
+  .fb { display:flex; flex-direction:column; gap:10px; }
+  .fb .opts { flex-direction:row; flex-wrap:wrap; }
+  .fb textarea { min-height:70px; resize:vertical; }
+  .fb .inline { display:flex; gap:8px; align-items:center; font-size:14px; }
+  .fb .inline input { width:80px; }
+  .card.wide { grid-column:1 / -1; }
   @media (max-width:640px) { .upload { grid-template-columns:1fr; } .row { grid-template-columns:110px 1fr auto; } }
 </style>
 </head>
 <body>
 <main>
-  <div class="brand"><h1>Nyaya AI</h1><span class="tag">Developer preview · Read and understand the FIR</span></div>
+  <div class="brand"><h1>Nyaya AI</h1><span class="tag">Pilot · FIR to bail petition draft</span></div>
   <p class="sub">Upload a typed FIR. The standard police FIR form is read field by field with fixed
-    rules, then the AI reads the case like a defence lawyer. Every value and every AI point links
-    back to the page it came from.</p>
+    rules, the AI reads the case like a defence lawyer, and you get a bail petition draft to edit
+    and download. Every value and every AI point links back to the page it came from.</p>
 
-  <div class="upload">
+  <section class="card welcome" id="welcome" hidden>
+    <h3>Before you start</h3>
+    <ul class="welcome-list">
+      <li>Nyaya AI writes a <strong>first draft for an advocate to review</strong>. It is not legal advice; you check and are responsible for what is filed.</li>
+      <li>Your FIR is read in memory and <strong>not saved on our server</strong>. The AI steps send the FIR text to Anthropic's Claude API.</li>
+      <li class="bad-text"><strong>Do not upload rape, sexual-assault or POCSO FIRs.</strong> The law protects the victim's identity in these cases.</li>
+    </ul>
+    <p class="muted"><a href="/privacy" target="_blank">Read the full privacy notice</a></p>
+    <div class="code-row" id="code-row" hidden>
+      <label for="code">Invite code</label>
+      <input type="password" id="code" autocomplete="off" placeholder="From the invitation">
+      <span class="bad-text" id="code-err"></span>
+    </div>
+    <label class="auto"><input type="checkbox" id="agree"> I have read this and agree</label>
+    <div class="go-row"><button class="primary" id="enter" disabled>Continue</button></div>
+  </section>
+
+  <div class="upload" id="upload-card">
     <label class="drop" id="drop">
       <span class="icon">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/></svg>
@@ -230,7 +268,7 @@
     <div class="below">
       <a href="#" id="demo">Try with a made-up FIR</a>
       <a href="/sample-fir.pdf">Download it</a>
-      <span>Runs only on this computer. Files are read in memory and not saved.</span>
+      <span>Files are read in memory and not saved. No rape, sexual-assault or POCSO FIRs.</span>
       <details class="adv"><summary>Options</summary>
         <label><input type="checkbox" id="tables"> Detect tables</label>
         <label><input type="checkbox" id="layout"> Keep page spacing</label>
@@ -240,10 +278,45 @@
 
   <div class="status" id="status"></div>
   <div id="result"></div>
+  <footer class="foot">A first draft for an advocate to review, not legal advice. ·
+    <a href="/privacy">Privacy and how it works</a></footer>
 </main>
 
 <script>
 const $ = (id) => document.getElementById(id);
+
+/* ---------- pilot access: invite code + one-time agreement ---------- */
+const CODE_KEY = "nyaya.code", AGREE_KEY = "nyaya.agreed.v1";
+function api(url, opts = {}) {
+  const headers = new Headers(opts.headers || {});
+  const code = localStorage.getItem(CODE_KEY);
+  if (code) headers.set("X-Nyaya-Code", code);
+  return fetch(url, { ...opts, headers });
+}
+let codeRequired = false;
+function showWelcome(badCode) {
+  $("welcome").hidden = false;
+  $("upload-card").hidden = true;
+  $("code-row").hidden = !codeRequired;
+  $("agree").checked = $("agree").checked || !!localStorage.getItem(AGREE_KEY);
+  if (badCode) { $("code-err").textContent = "That code did not work. Check the invitation."; localStorage.removeItem(CODE_KEY); }
+  const ok = () => { $("enter").disabled = !$("agree").checked || (codeRequired && !$("code").value.trim()); };
+  $("agree").onchange = ok; $("code").oninput = ok; ok();
+}
+function hideWelcome() { $("welcome").hidden = true; $("upload-card").hidden = false; }
+$("enter").addEventListener("click", async () => {
+  if (codeRequired) localStorage.setItem(CODE_KEY, $("code").value.trim());
+  const s = await (await api("/api/access")).json();
+  if (!s.ok) return showWelcome(true);
+  localStorage.setItem(AGREE_KEY, new Date().toISOString());
+  $("code-err").textContent = "";
+  hideWelcome();
+});
+const accessReady = api("/api/access").then((r) => r.json()).then((s) => {
+  codeRequired = s.required;
+  if (!s.ok || !localStorage.getItem(AGREE_KEY)) { showWelcome(false); return false; }
+  return true;
+}).catch(() => true);
 let chosen = null;
 
 function el(tag, cls, text) {
@@ -478,8 +551,9 @@ const isDemo = () => current && current.document.name === "synthetic-fir.pdf";
 async function postJson(url, body) {
   let res;
   try {
-    res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    res = await api(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   } catch (e) { throw new Error("Could not reach the server. Is it still running?"); }
+  if (res.status === 401) { showWelcome(true); throw new Error("Your invite code is needed again."); }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error((data.detail && data.detail.message) || "Something went wrong.");
   return data;
@@ -668,7 +742,8 @@ function draftPane(pane, f) {
       const d = await postJson("/api/draft", { document: current.document, fir: current.fir, analysis,
                                                choices, procedure: current.law && current.law.procedure });
       edited = false;
-      renderDraft(d, out, () => { edited = true; }, () => go.click());
+      restoreBar.remove();
+      renderDraft(d, out, { onEdit: () => { edited = true; }, redraft: () => go.click(), choices });
       go.textContent = "Write a new draft";
     } catch (e) {
       out.replaceChildren(el("div", "banner bad", e.message));
@@ -676,6 +751,33 @@ function draftPane(pane, f) {
       check();
     }
   });
+
+  // A draft of this same FIR saved in this browser (#31): offer to reopen it.
+  const saved = loadDraft();
+  const restoreBar = el("div", "restore");
+  if (saved) {
+    const when = new Date(saved.saved).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+    const open = el("button", "", "Open it"), drop = el("button", "", "Discard");
+    restoreBar.append(el("span", "", `You have a saved draft of this FIR from ${when}, with your edits.`), open, drop);
+    q.after(restoreBar);
+    open.onclick = () => {
+      const c = saved.choices || {};
+      (c.clients || []).forEach((n) => { const i = q.querySelector(`input[name=client][value="${n}"]`); if (i) i.checked = true; });
+      ["custody", "earlier"].forEach((k) => {
+        const v = k === "custody" ? c.custody : c.earlier_application;
+        const i = q.querySelector(`input[name=${k}][value="${v}"]`); if (i) i.checked = true;
+      });
+      details.value = c.earlier_details || "";
+      details.style.display = c.earlier_application === "yes" ? "" : "none";
+      check();
+      restoreBar.remove();
+      edited = true;
+      go.textContent = "Write a new draft";
+      renderDraft(saved.d, out, { onEdit: () => { edited = true; }, redraft: () => go.click(),
+                                  choices: c, original: saved.original });
+    };
+    drop.onclick = () => { eraseDraft(); restoreBar.remove(); };
+  }
 
   // Dev convenience: ?demo&draft answers the questions and drafts, on the made-up FIR only.
   if (new URLSearchParams(location.search).has("draft") && isDemo()) {
@@ -686,7 +788,29 @@ function draftPane(pane, f) {
   }
 }
 
-function renderDraft(d, out, onEdit, redraft) {
+/* Saved drafts live only in this browser, keyed by the FIR's text hash (#31, ADR 0004):
+   erased on download and after 7 days. */
+const SAVE_PREFIX = "nyaya.draft.", SAVE_MS = 7 * 24 * 3600 * 1000;
+const saveKey = () => SAVE_PREFIX + current.document.text_hash;
+function purgeOldDrafts() {
+  Object.keys(localStorage).filter((k) => k.startsWith(SAVE_PREFIX)).forEach((k) => {
+    try { if (Date.now() - JSON.parse(localStorage.getItem(k)).saved > SAVE_MS) localStorage.removeItem(k); }
+    catch (e) { localStorage.removeItem(k); }
+  });
+}
+purgeOldDrafts();
+function loadDraft() {
+  try { return JSON.parse(localStorage.getItem(saveKey())); } catch (e) { return null; }
+}
+function saveDraft(d, paragraphs, choices, original) {
+  try {
+    localStorage.setItem(saveKey(), JSON.stringify({ saved: Date.now(), d: { ...d, paragraphs }, choices, original }));
+  } catch (e) { /* storage full or disabled: the page still works, it just will not survive a refresh */ }
+}
+function eraseDraft() { localStorage.removeItem(saveKey()); }
+
+function renderDraft(d, out, { onEdit, redraft, choices, original }) {
+  original = original || d.paragraphs.map((p) => p.text);
   out.replaceChildren();
   out.append(el("div", "banner", `Draft by AI (${d.model}): ${d.petition_type} bail under ${d.provision}. Click anywhere in the petition to edit it. Fill the highlighted blanks and check every ground against the FIR before filing.`));
   if (d.unverified_quotes) {
@@ -717,20 +841,27 @@ function renderDraft(d, out, onEdit, redraft) {
   });
   out.append(paper);
 
-  const recount = () => {
-    const n = (paper.innerText.match(/\[[^\]]*\]/g) || []).length;
+  const blanks = () => (paper.innerText.match(/\[[^\]]*\]/g) || []).length;
+  const recount = (note = "saved in this browser until you download") => {
+    const n = blanks();
     count.replaceChildren();
-    if (n) count.append(el("span", "blanks", `${n} blank${n > 1 ? "s" : ""} to fill`), document.createTextNode(" · edits stay on this page until you download"));
-    else count.textContent = "No blanks left · edits stay on this page until you download";
+    if (n) count.append(el("span", "blanks", `${n} blank${n > 1 ? "s" : ""} to fill`), document.createTextNode(" · " + note));
+    else count.textContent = "No blanks left · " + note;
   };
-  paper.addEventListener("input", () => { onEdit(); recount(); });
+  let saveTimer = null;
+  const save = () => saveDraft(d, paperParagraphs(paper), choices, original);
+  paper.addEventListener("input", () => {
+    onEdit(); recount();
+    clearTimeout(saveTimer); saveTimer = setTimeout(save, 600);
+  });
+  save();
   recount();
 
   dl.onclick = async () => {
     dl.disabled = true;
     try {
       const fir = current.fir && current.fir.fir_number ? current.fir.fir_number.value : current.document.name;
-      const res = await fetch("/api/export-docx", { method: "POST", headers: { "Content-Type": "application/json" },
+      const res = await api("/api/export-docx", { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ paragraphs: paperParagraphs(paper), filename: `Bail petition FIR ${fir}` }) });
       if (!res.ok) throw new Error();
       const url = URL.createObjectURL(await res.blob());
@@ -738,6 +869,9 @@ function renderDraft(d, out, onEdit, redraft) {
       a.download = (res.headers.get("content-disposition") || "").match(/filename="([^"]+)"/)?.[1] || "bail-petition.docx";
       document.body.append(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
+      clearTimeout(saveTimer);
+      eraseDraft();
+      recount("downloaded; the copy saved in this browser was erased");
     } catch (e) {
       alert("Could not make the Word file. Is the server still running?");
     } finally { dl.disabled = false; }
@@ -772,7 +906,47 @@ function renderDraft(d, out, onEdit, redraft) {
     opt.append(ol);
     after.append(opt);
   }
+  after.append(feedbackCard(d, paper, original, blanks));
   out.append(after);
+}
+
+/* Feedback (#34): ratings and counts only, never the draft or the FIR. */
+function feedbackCard(d, paper, original, blanks) {
+  const c = card("How was this draft?", "wide");
+  const f = el("div", "fb");
+  const opts = el("div", "opts");
+  [["yes", "Useful as a first draft"], ["partly", "Partly useful"], ["no", "Not useful"]]
+    .forEach(([v, t]) => opts.append(option("useful", v, t)));
+  const mins = el("input"); mins.type = "number"; mins.min = 0; mins.max = 600; mins.placeholder = "e.g. 30";
+  const minsRow = el("label", "inline");
+  minsRow.append(document.createTextNode("Minutes saved compared with drafting yourself, roughly:"), mins);
+  const text = el("textarea");
+  text.placeholder = "What did you have to change or add? Please leave out names and case details.";
+  text.maxLength = 1500;
+  const send = el("button", "primary", "Send feedback");
+  send.disabled = true;
+  opts.addEventListener("change", () => { send.disabled = false; });
+  const row = el("div", "go-row"); row.append(send);
+  f.append(opts, minsRow, text, row);
+  c.append(f);
+  send.onclick = async () => {
+    send.disabled = true;
+    const now = paperParagraphs(paper).map((p) => p.text);
+    const changed = now.filter((t, i) => t !== original[i]).length + Math.max(0, original.length - now.length);
+    try {
+      await postJson("/api/feedback", {
+        useful: f.querySelector("input[name=useful]:checked").value,
+        minutes_saved: mins.value === "" ? null : Math.max(0, Math.min(600, Number(mins.value))),
+        changed: text.value.trim(), petition_type: d.petition_type, grounds: d.ground_sources.length,
+        unverified: d.unverified_quotes, blanks_left: blanks(), paragraphs_changed: changed,
+      });
+      c.replaceChildren(el("h3", "", "How was this draft?"), el("div", "", "Thank you. Your feedback was sent."));
+    } catch (e) {
+      send.disabled = false;
+      alert(e.message);
+    }
+  };
+  return c;
 }
 
 function renderAnalysis(a, out) {
@@ -921,7 +1095,7 @@ async function tryDemo() {
   readNow();
 }
 $("demo").addEventListener("click", (e) => { e.preventDefault(); tryDemo(); });
-if (new URLSearchParams(location.search).has("demo")) tryDemo();
+if (new URLSearchParams(location.search).has("demo")) accessReady.then((ok) => ok && tryDemo());
 
 $("go").addEventListener("click", () => readNow());
 async function readNow() {
@@ -935,7 +1109,8 @@ async function readNow() {
   body.append("layout", $("layout").checked ? "true" : "false");
   body.append("tables", $("tables").checked ? "true" : "false");
   try {
-    const res = await fetch("/api/ingest", { method: "POST", body });
+    const res = await api("/api/ingest", { method: "POST", body });
+    if (res.status === 401) { showWelcome(true); status("bad", "Enter your invite code first."); return; }
     const data = await res.json();
     if (!res.ok) { status("bad", (data.detail && data.detail.message) || "Something went wrong."); return; }
     $("status").className = "status";

@@ -1,21 +1,24 @@
-"""Local dev API. Run: uvicorn nyaya.api.app:app --port 8000 (from backend/).
+"""Nyaya AI API. Run: uvicorn nyaya.api.app:app --port 8000 (from backend/).
 
-Ingestion, the standard-form FIR reader and the law-version check exist so far. Files are
-read in memory and never stored (ADR 0004). The page at / is a developer test page, not the
-product UI (that is the chat UI, M2).
+Reads an FIR, analyses it and drafts a bail petition. Files and case data are held in memory
+for the request only and never stored (ADR 0004). Access for the pilot is by invite code
+(nyaya.api.access); with no codes configured it is open, for local development.
 """
 from __future__ import annotations
 
 import re
+import time
 from datetime import date
 from importlib.resources import files
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel
 
 from nyaya.analysis.case import CaseAnalysisResult, analyse_case
+from nyaya.api.access import Access, ai_call, get_access, tester
+from nyaya.api.feedback import Feedback, record
 from nyaya.devtools.sample_fir import sample_fir_pdf
 from nyaya.drafting.docx_export import to_docx
 from nyaya.drafting.petition import Choices, Draft, Para, draft_petition
@@ -25,7 +28,25 @@ from nyaya.law.resolver import Regime, normalise_sections, resolve
 from nyaya.llm import LLM, ClaudeLLM, LLMError, LLMNotConfigured, LLMRefused, ai_configured
 from nyaya.llm.provider import MODEL, SETUP_HELP
 
-app = FastAPI(title="Nyaya AI (dev)", version="0.1.0")
+app = FastAPI(title="Nyaya AI", version="0.2.0", docs_url=None, redoc_url=None)
+
+SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+    "X-Frame-Options": "DENY",
+    "Cache-Control": "no-store",
+}
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    for k, v in SECURITY_HEADERS.items():
+        response.headers.setdefault(k, v)
+    return response
+
+Tester = Annotated[str, Depends(tester)]
+AiCall = Annotated[str, Depends(ai_call)]
 
 BAIL = {
     Regime.NEW: ("BNSS 480 / 483", "BNSS 482"),
@@ -104,9 +125,42 @@ def law_view(fir: CctnsFir) -> LawView:
     )
 
 
+def _page(name: str) -> str:
+    return files("nyaya.api").joinpath(f"static/{name}").read_text(encoding="utf-8")
+
+
 @app.get("/", response_class=HTMLResponse)
 def index() -> str:
-    return files("nyaya.api").joinpath("static/index.html").read_text(encoding="utf-8")
+    return _page("index.html")
+
+
+@app.get("/privacy", response_class=HTMLResponse)
+def privacy() -> str:
+    return _page("privacy.html")
+
+
+@app.get("/healthz")
+def healthz() -> dict:
+    return {"ok": True}
+
+
+@app.get("/api/access")
+def access_status(access: Annotated[Access, Depends(get_access)],
+                  x_nyaya_code: Annotated[str | None, Header()] = None) -> dict:
+    """Whether a code is needed, and if one is sent, whether it works."""
+    if access.open:
+        return {"required": False, "ok": True, "daily_limit": access.daily_limit}
+    try:
+        access.who(x_nyaya_code)
+    except HTTPException:
+        return {"required": True, "ok": False, "daily_limit": access.daily_limit}
+    return {"required": True, "ok": True, "daily_limit": access.daily_limit}
+
+
+@app.post("/api/feedback")
+def feedback(fb: Feedback, who: Tester) -> dict:
+    record("feedback", who, **fb.model_dump())
+    return {"ok": True}
 
 
 @app.get("/sample-fir.pdf")
@@ -120,6 +174,7 @@ def sample() -> Response:
 
 @app.post("/api/ingest", response_model=IngestResponse)
 async def ingest_upload(
+    who: Tester,
     file: Annotated[UploadFile, File()],
     kind: Annotated[DocKind, Form()] = "fir",
     layout: Annotated[bool, Form()] = False,
@@ -131,6 +186,8 @@ async def ingest_upload(
     except IngestError as e:
         raise HTTPException(422, {"code": e.code, "message": str(e)}) from e
     fir = parse_cctns(doc) if kind == "fir" else None
+    record("ingest", who, pages=doc.page_count, standard_form=fir is not None,
+           missing_fields=len(fir.missing) if fir else None, warnings=len(doc.warnings))
     return IngestResponse(document=doc, fir=fir, law=law_view(fir) if fir else None)
 
 
@@ -156,28 +213,35 @@ class ExportRequest(BaseModel):
     filename: str = "bail-petition-draft.docx"
 
 
+def _ai_errors(e: LLMError) -> HTTPException:
+    status = 503 if isinstance(e, LLMNotConfigured) else 422 if isinstance(e, LLMRefused) else 502
+    return HTTPException(status, {"code": e.code, "message": str(e)})
+
+
 @app.post("/api/draft", response_model=Draft)
-def draft(req: DraftRequest, llm: Annotated[LLM, Depends(get_llm)]) -> Draft:
+def draft(req: DraftRequest, llm: Annotated[LLM, Depends(get_llm)], who: AiCall) -> Draft:
     if req.fir is None:
         raise HTTPException(422, {"code": "no_form", "message":
                                   "Drafting needs an FIR in the standard police form for now."})
+    t = time.monotonic()
     try:
-        return draft_petition(req.document, req.fir, req.analysis, req.choices,
-                              req.procedure, llm)
-    except LLMNotConfigured as e:
-        raise HTTPException(503, {"code": e.code, "message": str(e)}) from e
-    except LLMRefused as e:
-        raise HTTPException(422, {"code": e.code, "message": str(e)}) from e
+        d = draft_petition(req.document, req.fir, req.analysis, req.choices, req.procedure, llm)
     except LLMError as e:
-        raise HTTPException(502, {"code": e.code, "message": str(e)}) from e
+        record("draft_failed", who, code=e.code)
+        raise _ai_errors(e) from e
+    record("draft", who, seconds=round(time.monotonic() - t, 1), petition_type=d.petition_type,
+           grounds=len(d.ground_sources), unverified=d.unverified_quotes,
+           with_analysis=req.analysis is not None)
+    return d
 
 
 @app.post("/api/export-docx")
-def export_docx(req: ExportRequest) -> Response:
+def export_docx(req: ExportRequest, who: Tester) -> Response:
     """Built in memory from the lawyer's edited text and returned; nothing is kept (ADR 0004)."""
     name = re.sub(r"[^A-Za-z0-9._-]+", "-", req.filename).strip("-") or "petition.docx"
     if not name.endswith(".docx"):
         name += ".docx"
+    record("export", who, paragraphs=len(req.paragraphs))
     return Response(
         to_docx(req.paragraphs),
         media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -191,12 +255,14 @@ def ai_status() -> dict:
 
 
 @app.post("/api/analyse", response_model=CaseAnalysisResult)
-def analyse(req: AnalyseRequest, llm: Annotated[LLM, Depends(get_llm)]) -> CaseAnalysisResult:
+def analyse(req: AnalyseRequest, llm: Annotated[LLM, Depends(get_llm)],
+            who: AiCall) -> CaseAnalysisResult:
+    t = time.monotonic()
     try:
-        return analyse_case(req.document, req.fir, llm)
-    except LLMNotConfigured as e:
-        raise HTTPException(503, {"code": e.code, "message": str(e)}) from e
-    except LLMRefused as e:
-        raise HTTPException(422, {"code": e.code, "message": str(e)}) from e
+        a = analyse_case(req.document, req.fir, llm)
     except LLMError as e:
-        raise HTTPException(502, {"code": e.code, "message": str(e)}) from e
+        record("analysis_failed", who, code=e.code)
+        raise _ai_errors(e) from e
+    record("analysis", who, seconds=round(time.monotonic() - t, 1),
+           unverified=a.unverified_quotes, points=len(a.observations))
+    return a
