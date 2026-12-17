@@ -96,7 +96,9 @@ def ingest(
     name: str | None = None,
     kind: DocKind = "fir",
     limits: IngestLimits = DEFAULT_LIMITS,
+    layout: bool = False,
 ) -> RawDocument:
+    """layout=True keeps the page's spacing so table columns stay aligned (CCTNS forms)."""
     if isinstance(source, (str, Path)):
         path = Path(source)
         if path.stat().st_size > limits.max_bytes:
@@ -120,7 +122,8 @@ def ingest(
             raise EmptyPdfError("The PDF has no pages.")
         if n > limits.max_pages:
             raise TooLargeError(f"The PDF has more than {limits.max_pages} pages.")
-        raw = [(p.extract_text() or "") for p in reader.pages]
+        mode = {"extraction_mode": "layout"} if layout else {}
+        raw = [(p.extract_text(**mode) or "") for p in reader.pages]
     except IngestError:
         raise
     except Exception as e:  # pypdf raises many types on malformed files

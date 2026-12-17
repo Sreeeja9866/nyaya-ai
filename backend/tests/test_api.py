@@ -27,6 +27,17 @@ def test_scanned_rejected_with_code():
     assert r.status_code == 422 and r.json()["detail"]["code"] == "scanned"
 
 
+def test_layout_mode_reads_the_same_content():
+    pdf = client.get("/sample-fir.pdf").content
+    r = client.post(
+        "/api/ingest",
+        files={"file": ("fir.pdf", pdf, "application/pdf")},
+        data={"layout": "true"},
+    )
+    assert r.status_code == 200
+    assert "0123/2024" in r.json()["pages"][0]["text"]
+
+
 def test_kind_is_passed_through():
     pdf = client.get("/sample-fir.pdf").content
     r = client.post(
