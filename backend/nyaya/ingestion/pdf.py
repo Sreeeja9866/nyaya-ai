@@ -26,7 +26,7 @@ from pypdf import PdfReader
 
 from nyaya.ingestion.tables import extract_tables
 
-DocKind = Literal["fir", "remand_report", "other"]
+DocKind = Literal["fir", "remand_report", "order", "draft", "other"]
 
 
 @dataclass(frozen=True)

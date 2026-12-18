@@ -26,6 +26,7 @@ from nyaya.ingestion.cctns import CctnsFir, field_date
 from nyaya.ingestion.pdf import RawDocument
 from nyaya.llm.provider import LLM
 from nyaya.verification.citations import CaseLaw, verify
+from nyaya.verification.figures import FigureIndex
 
 from .petition import Draft, DraftNote, GroundSource, Para, check_citations
 
@@ -105,18 +106,19 @@ an empty quote when it rests on the advocate's words or on principle."""
 
 BAD = {"not_found", "wrong_code", "not_in_force"}
 _NUMBERED = re.compile(r"^\s*(\d+)\.\s+")
-_FIGURE = re.compile(r"\d[\d,./:-]*\d|\d")
 
 
 def _editable(paras: list[Para]) -> set[int]:
-    """The petition's own paragraphs: from the first numbered one on, body style only."""
+    """The petition's own paragraphs: from the first numbered one on, body style only. A
+    draft the lawyer brought may have no numbered paragraphs: then every body paragraph."""
     first = next((i for i, p in enumerate(paras) if _NUMBERED.match(p.text)), None)
     if first is None:
-        return set()
+        return {i for i, p in enumerate(paras) if p.style == "body"}
     return {i for i, p in enumerate(paras) if i >= first and p.style == "body"}
 
 
-def build_prompt(doc: RawDocument, fir: CctnsFir | None, draft: Draft, request: str) -> str:
+def build_prompt(doc: RawDocument | None, fir: CctnsFir | None, draft: Draft,
+                 request: str) -> str:
     editable = _editable(draft.paragraphs)
     lines = [f"The advocate asks: {request.strip()}", "",
              f"Petition: {draft.petition_type} bail under {draft.provision}.", "",
@@ -126,6 +128,9 @@ def build_prompt(doc: RawDocument, fir: CctnsFir | None, draft: Draft, request: 
     law = statute_context(fir)
     if law:
         lines += ["", law]
+    if doc is None:
+        return "\n".join(lines) + ("\n\nNo FIR was given. Use only facts in the draft and in "
+                                   "the advocate's message.")
     pages = "\n\n".join(f"=== Page {p.number} ===\n{p.text}" for p in doc.pages if p.has_text)
     return "\n".join(lines) + f"\n\nFull FIR text:\n\n{pages}"
 
@@ -160,15 +165,6 @@ def _citation_problem(text: str, law: CaseLaw, before: set[tuple[str, str]]) -> 
     return None
 
 
-def _norm_figures(text: str) -> str:
-    return text.replace(",", "")
-
-
-def _new_figures(text: str, known: str) -> list[str]:
-    return [f for f in dict.fromkeys(_FIGURE.findall(text))
-            if _norm_figures(f) not in known]
-
-
 def _label(item: _Item, number: int | None) -> str:
     if item.numbered and number:
         return f"paragraph {number}"
@@ -177,7 +173,7 @@ def _label(item: _Item, number: int | None) -> str:
     return "that paragraph"
 
 
-def revise_draft(doc: RawDocument, fir: CctnsFir | None, draft: Draft, request: str,
+def revise_draft(doc: RawDocument | None, fir: CctnsFir | None, draft: Draft, request: str,
                  llm: LLM, offences: str | None = None,
                  procedure: str | None = None) -> Revision:
     chips = follow_ups(fir)
@@ -190,9 +186,9 @@ def revise_draft(doc: RawDocument, fir: CctnsFir | None, draft: Draft, request: 
                   offence_date=field_date(fir.occurrence_from) if fir else None)
     old = draft.paragraphs
     before = _cite_keys(old, law)
-    known = _norm_figures(" ".join([request, statute_context(fir),
-                                    *(p.text for p in doc.pages), *(p.text for p in old)]))
-    finder = QuoteFinder(doc)
+    figures = FigureIndex(request, statute_context(fir),
+                          *(p.text for p in (doc.pages if doc else [])), *(p.text for p in old))
+    finder = QuoteFinder(doc) if doc else None
     evidence = {s.number: s.evidence for s in draft.ground_sources}
     old_notes: dict[int, list[str]] = {}
     for n in draft.notes:
@@ -221,10 +217,10 @@ def revise_draft(doc: RawDocument, fir: CctnsFir | None, draft: Draft, request: 
         if problem:
             return problem
         item = _Item(style=style, body=text, numbered=numbered,
-                     evidence=finder.find(ch.quote) if ch.quote.strip() else None)
-        figures = _new_figures(text, known)
-        if figures:
-            item.notes.append(f"Check {', '.join(figures)}: not in the FIR, your message or "
+                     evidence=finder.find(ch.quote) if finder and ch.quote.strip() else None)
+        new = figures.unknown(text)
+        if new:
+            item.notes.append(f"Check {', '.join(new)}: not in the FIR, your message or "
                               f"the earlier draft.")
         return item
 

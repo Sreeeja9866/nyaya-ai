@@ -9,20 +9,31 @@ from __future__ import annotations
 import re
 import time
 from importlib.resources import files
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel, Field
 
 from nyaya.analysis.case import CaseAnalysisResult, analyse_case
+from nyaya.analysis.order import OrderSummary, read_order
 from nyaya.api.access import Access, ai_call, get_access, tester
 from nyaya.api.feedback import Feedback, record
+from nyaya.devtools.sample_documents import sample_draft_docx, sample_order_pdf
 from nyaya.devtools.sample_fir import sample_fir_pdf
 from nyaya.drafting.docx_export import to_docx
+from nyaya.drafting.imported import (
+    ReviewResult,
+    check_draft,
+    paragraphs_from_blocks,
+    paragraphs_from_pdf,
+    paragraphs_from_typed,
+    review_draft,
+)
 from nyaya.drafting.petition import Choices, Draft, Para, draft_petition
 from nyaya.drafting.revise import Revision, follow_ups, revise_draft
 from nyaya.ingestion.cctns import CctnsFir, field_date, parse_cctns
+from nyaya.ingestion.documents import classify, docx_blocks, from_text, is_docx
 from nyaya.ingestion.pdf import DEFAULT_LIMITS, DocKind, IngestError, RawDocument, ingest
 from nyaya.law.resolver import Regime, normalise_sections, resolve
 from nyaya.llm import LLM, ClaudeLLM, LLMError, LLMNotConfigured, LLMRefused, ai_configured
@@ -84,6 +95,7 @@ class IngestResponse(BaseModel):
     document: RawDocument
     fir: CctnsFir | None = None
     law: LawView | None = None
+    paragraphs: list[Para] | None = None  # when the document is the lawyer's own draft
 
 
 def law_view(fir: CctnsFir) -> LawView:
@@ -166,23 +178,121 @@ def sample() -> Response:
     )
 
 
+@app.get("/sample-draft.docx")
+def sample_draft() -> Response:
+    return Response(
+        sample_draft_docx(),
+        media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        headers={"Content-Disposition": 'attachment; filename="synthetic-draft.docx"'},
+    )
+
+
+@app.get("/sample-order.pdf")
+def sample_order() -> Response:
+    return Response(
+        sample_order_pdf(), media_type="application/pdf",
+        headers={"Content-Disposition": 'attachment; filename="synthetic-bail-order.pdf"'},
+    )
+
+
 @app.post("/api/ingest", response_model=IngestResponse)
 async def ingest_upload(
     who: Tester,
     file: Annotated[UploadFile, File()],
-    kind: Annotated[DocKind, Form()] = "fir",
+    kind: Annotated[DocKind | Literal["auto"], Form()] = "fir",
     layout: Annotated[bool, Form()] = False,
     tables: Annotated[bool, Form()] = False,
 ) -> IngestResponse:
+    """A PDF, or a Word file for the lawyer's own draft. kind="auto" detects what it is: the
+    standard FIR form, a draft petition, a court order, a remand report or something else."""
     data = await file.read(DEFAULT_LIMITS.max_bytes + 1)
+    name = file.filename or "upload.pdf"
+    paragraphs = None
     try:
-        doc = ingest(data, file.filename or "upload.pdf", kind, layout=layout, tables=tables)
+        if is_docx(data, name):
+            paragraphs = paragraphs_from_blocks(docx_blocks(data, name))
+            doc = from_text("\n\n".join(p.text for p in paragraphs), name,
+                            "draft" if kind == "auto" else kind)
+        else:
+            doc = ingest(data, name, "other" if kind == "auto" else kind, layout=layout,
+                         tables=tables)
     except IngestError as e:
         raise HTTPException(422, {"code": e.code, "message": str(e)}) from e
-    fir = parse_cctns(doc) if kind == "fir" else None
-    record("ingest", who, pages=doc.page_count, standard_form=fir is not None,
+    fir = parse_cctns(doc) if doc.kind in ("fir", "other") and paragraphs is None else None
+    if kind == "auto" and paragraphs is None:
+        doc.kind = "fir" if fir else classify(doc)
+    if doc.kind != "fir":
+        fir = None
+    if doc.kind == "draft" and paragraphs is None:
+        paragraphs = paragraphs_from_pdf(doc)
+    record("ingest", who, kind=doc.kind, pages=doc.page_count, standard_form=fir is not None,
            missing_fields=len(fir.missing) if fir else None, warnings=len(doc.warnings))
-    return IngestResponse(document=doc, fir=fir, law=law_view(fir) if fir else None)
+    return IngestResponse(document=doc, fir=fir, law=law_view(fir) if fir else None,
+                          paragraphs=paragraphs)
+
+
+class CheckDraftRequest(BaseModel):
+    """The lawyer's own draft: paragraphs from /api/ingest, or typed text."""
+
+    paragraphs: list[Para] | None = Field(default=None, max_length=400)
+    text: str | None = Field(default=None, max_length=200_000)
+    document: RawDocument | None = None  # the FIR, if the lawyer added one
+    fir: CctnsFir | None = None
+    procedure: str | None = None
+    offences: str | None = None
+
+
+@app.post("/api/check-draft", response_model=Draft)
+def check_own_draft(req: CheckDraftRequest, who: Tester) -> Draft:
+    """Rule checks only, no AI: citations, the bail provision, figures not in the FIR."""
+    paras = req.paragraphs if req.paragraphs else paragraphs_from_typed(req.text or "")
+    if not paras:
+        raise HTTPException(422, {"code": "empty", "message": "The draft has no text."})
+    d = check_draft(paras, req.document, req.fir, req.offences, req.procedure)
+    record("check_draft", who, paragraphs=len(d.paragraphs), typed=not req.paragraphs,
+           with_fir=req.document is not None, citations=len(d.citations),
+           citation_problems=d.citation_problems, notes=len(d.notes))
+    return d
+
+
+class ReviewDraftRequest(BaseModel):
+    draft: Draft
+    document: RawDocument  # the FIR
+    fir: CctnsFir | None = None
+    order: OrderSummary | None = None
+
+
+@app.post("/api/review-draft", response_model=ReviewResult)
+def review_own_draft(req: ReviewDraftRequest, llm: Annotated[LLM, Depends(get_llm)],
+                     who: AiCall) -> ReviewResult:
+    t = time.monotonic()
+    try:
+        r = review_draft(req.draft, req.document, req.fir, llm, req.order)
+    except LLMError as e:
+        record("review_draft_failed", who, code=e.code)
+        raise _ai_errors(e) from e
+    record("review_draft", who, seconds=round(time.monotonic() - t, 1),
+           unverified=r.draft.unverified_quotes, notes=len(r.draft.notes),
+           suggestions=len(r.suggestions), **_tokens(llm))
+    return r
+
+
+class OrderRequest(BaseModel):
+    document: RawDocument
+
+
+@app.post("/api/read-order", response_model=OrderSummary)
+def read_earlier_order(req: OrderRequest, llm: Annotated[LLM, Depends(get_llm)],
+                       who: AiCall) -> OrderSummary:
+    t = time.monotonic()
+    try:
+        o = read_order(req.document, llm)
+    except LLMError as e:
+        record("read_order_failed", who, code=e.code)
+        raise _ai_errors(e) from e
+    record("read_order", who, seconds=round(time.monotonic() - t, 1), result=o.result,
+           reasons=len(o.reasons), unverified=o.unverified_quotes, **_tokens(llm))
+    return o
 
 
 # ---------------------------------------------------------------- step 3: AI case analysis
@@ -202,13 +312,17 @@ class DraftRequest(BaseModel):
     procedure: str | None = None  # "BNSS" / "CrPC" from the law view
     offences: str | None = None  # "BNS" / "IPC" from the law view or the lawyer's choice
     notes: str = Field(default="", max_length=2000)  # "anything else I should know?"
+    order: OrderSummary | None = None  # an earlier bail order, read by /api/read-order
+    own_draft: list[Para] | None = Field(default=None, max_length=400)  # to restructure
+    extra: list[RawDocument] = Field(default=[], max_length=5)  # remand report, other papers
 
 
 class ReviseRequest(BaseModel):
     """A follow-up in chat. The page sends the current version (with the lawyer's own edits)
-    and keeps every version itself; the server keeps nothing (ADR 0004)."""
+    and keeps every version itself; the server keeps nothing (ADR 0004). Without an FIR (a
+    draft the lawyer brought on its own) document and fir are empty."""
 
-    document: RawDocument
+    document: RawDocument | None = None
     fir: CctnsFir | None = None
     draft: Draft
     request: str = Field(min_length=1, max_length=1000)
@@ -241,7 +355,8 @@ def draft(req: DraftRequest, llm: Annotated[LLM, Depends(get_llm)], who: AiCall)
     t = time.monotonic()
     try:
         d = draft_petition(req.document, req.fir, req.analysis, req.choices, req.procedure, llm,
-                           offences=req.offences, notes=req.notes)
+                           offences=req.offences, notes=req.notes, order=req.order,
+                           own_draft=req.own_draft, extra=req.extra)
     except LLMError as e:
         record("draft_failed", who, code=e.code)
         raise _ai_errors(e) from e
@@ -250,15 +365,13 @@ def draft(req: DraftRequest, llm: Annotated[LLM, Depends(get_llm)], who: AiCall)
            grounds=len(d.ground_sources), unverified=d.unverified_quotes,
            citations=len(d.citations), citation_problems=d.citation_problems,
            with_analysis=req.analysis is not None, with_notes=bool(req.notes.strip()),
-           **_tokens(llm))
+           court=req.choices.court, with_order=req.order is not None,
+           restructured=bool(req.own_draft), extra=len(req.extra), **_tokens(llm))
     return d
 
 
 @app.post("/api/revise", response_model=Revision)
 def revise(req: ReviseRequest, llm: Annotated[LLM, Depends(get_llm)], who: AiCall) -> Revision:
-    if req.fir is None:
-        raise HTTPException(422, {"code": "no_form", "message":
-                                  "Revising needs an FIR in the standard police form for now."})
     t = time.monotonic()
     try:
         r = revise_draft(req.document, req.fir, req.draft, req.request, llm,

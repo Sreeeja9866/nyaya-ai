@@ -34,7 +34,7 @@ Use AI for what it is good at (reading messy documents, drafting prose) and use 
 
 A single, chat-style conversation, deliberately as simple as ChatGPT or Claude.
 
-1. Choose regular or anticipatory bail and upload the FIR.
+1. Choose regular or anticipatory bail and upload the FIR. You can add your own draft (Word, or typed), an earlier bail order and other papers in the same step.
 2. The assistant replies with a short card of the extracted facts, each with its page reference. Anything missing is highlighted with a field to fill in. One button: *Confirm facts*.
 3. It tells you which law it applied and why, then opens the draft beside the chat.
 4. Verified citations are marked. Claims the FIR does not support are highlighted for the lawyer to confirm.
@@ -99,7 +99,7 @@ Full design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 | Time to a review-ready draft | At least 60% faster than the manual baseline |
 | Latency | Extraction under 30 seconds, full draft under 2 minutes after facts are confirmed |
 
-**Scope of v0.1.** Regular and anticipatory bail petitions only, starting with Sessions Courts in Telangana, from typed (not scanned) English-language FIRs, supported by the main criminal codes and a small curated set of 10 to 20 landmark bail judgments. Output is an editable Word file.
+**Scope of v0.1.** Regular and anticipatory bail petitions only, starting with the Sessions Courts and the High Court in Telangana, from typed (not scanned) English-language FIRs, supported by the main criminal codes and a small curated set of 10 to 20 landmark bail judgments. Output is an editable Word file.
 
 **Deliberately out of scope for now:** scanned, handwritten or regional-language FIRs; other petition types; filing with the court; predicting bail outcomes; use by the general public; model fine-tuning; fully autonomous multi-agent workflows.
 
@@ -148,7 +148,12 @@ This is a real project under active development, not a finished product.
   - The section must be in our copy of the Act, from the code the case is under, and in force on the offence date.
   - Anything else is listed for the lawyer and its paragraph is marked.
   - The analysis shows the official heading and text of each section beside the AI's reading, and the AI is given that text when it judges whether a section fits. Tested on 66 drafts with planted fabricated citations: none passes unflagged.
-- 295 unit tests (the AI is replaced by a fake in tests; no test calls the network)
+- The lawyer's own documents ([ADR 0006](docs/adr/0006-lawyer-documents-and-high-court.md)):
+  - Several files at once, each recognised by rules as an FIR, a draft, an order or a remand report.
+  - A draft brought in Word or typed can be *checked and improved*: its citations and bail provision are checked, its figures are checked against the FIR, and the AI reviews each paragraph against the FIR (quotes checked) and suggests improvements. Or it can be *restructured* into a full petition.
+  - An earlier bail order is read for its reasons, each checked against the order, and the new petition answers each one.
+  - High Court petitions, pre-selected when the Sessions Court has refused bail.
+- 316 unit tests (the AI is replaced by a fake in tests; no test calls the network)
 
 **Designed, ticketed, not yet built:** filling missing facts inside the facts card, state Acts (such as the Telangana depositors Act), a checked list of judgments, workflow graph, React frontend.
 
