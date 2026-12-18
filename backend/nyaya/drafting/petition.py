@@ -20,6 +20,7 @@ force on the offence date. Anything else is listed for the lawyer and its paragr
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
 from datetime import date
 from typing import Literal
 
@@ -31,6 +32,9 @@ from nyaya.ingestion.cctns import CctnsFir, Person, field_date
 from nyaya.ingestion.pdf import RawDocument
 from nyaya.llm.provider import LLM
 from nyaya.verification.citations import CaseLaw, CitationCheck, verify
+
+from .templates import Rendered, Template, render
+from .templates import current as current_template
 
 # ---------------------------------------------------------------- inputs and outputs
 
@@ -92,6 +96,8 @@ class Draft(BaseModel):
     citation_problems: int = 0  # citations the lawyer must look at
     notes: list[DraftNote] = []  # other things to check, paragraph by paragraph
     follow_ups: list[str] = []  # suggestion chips, from revise.FOLLOW_UPS only
+    template: str | None = None  # the standard template it was built on, e.g. "high-court@1"
+    template_title: str | None = None  # None for a draft the lawyer brought
 
 
 CHECKLIST = [
@@ -150,121 +156,92 @@ def _nums(serials: list[int]) -> str:
     return s[0] if len(s) == 1 else ", ".join(s[:-1]) + " and " + s[-1]
 
 
-HIGH_COURT = "THE HIGH COURT FOR THE STATE OF TELANGANA AT HYDERABAD"
 RESULT_WORDS = {"rejected": "dismissed", "granted": "allowed", "partly_granted": "partly allowed",
                 "other": "disposed of"}
 
 
-def earlier_paragraph(who: str, many: bool, choices: Choices,
-                      order: OrderSummary | None) -> str:
-    if choices.earlier_application == "none" and order is None:
-        return (f"The {who} {'have' if many else 'has'} not filed any other bail petition "
-                f"in respect of this crime before this Hon'ble Court or any other court.")
-    if order is not None:
-        case = order.case_number or "[petition number]"
-        court = order.court or "[court]"
-        date_ = order.order_date or "[date]"
-        return (f"The {who} had earlier filed {case} before the {court}, which was "
-                f"{RESULT_WORDS[order.result]} by order dated {date_}. A copy of that order is "
-                f"filed with this petition. No other bail petition is pending in respect of "
-                f"this crime.")
-    detail = choices.earlier_details.strip() or "[court, petition number, date and result]"
-    return f"The {who} had earlier filed a bail petition in this crime: {detail}."
+@dataclass
+class Frame:
+    """Everything the standard template needs for this case, besides the AI's text."""
+
+    template: Template
+    kind: str  # "regular" / "anticipatory"
+    provision: str  # e.g. "Section 483 BNSS"
+    who: str  # "petitioner" / "petitioners"
+    many: bool
+    fields: dict[str, str]
+    case: dict[str, str]  # the template's conditions: kind, earlier
+    petitioners: list[Para]
+
+    def render(self, facts: list[str], grounds: list[str]) -> list[Rendered]:
+        return render(self.template, self.fields, self.case, self.many, {
+            "PETITIONERS": [(p.style, p.text) for p in self.petitioners],
+            "FACTS": [("body", t) for t in facts],
+            "GROUNDS": [("body", t) for t in grounds]})
 
 
-def rule_parts(fir: CctnsFir, procedure: str | None, choices: Choices,
-               order: OrderSummary | None = None) -> dict:
-    """Everything except the facts and grounds. procedure is "BNSS", "CrPC" or None."""
+def frame(fir: CctnsFir, procedure: str | None, choices: Choices,
+          order: OrderSummary | None = None) -> Frame:
+    """The template for the chosen court, and what fills it. procedure is "BNSS", "CrPC" or
+    None (then BNSS)."""
     kind = "regular" if choices.custody == "in_custody" else "anticipatory"
     code = procedure or "BNSS"
     sec, act = PROVISIONS[(code, kind)]
     clients = [a for a in fir.accused if a.serial in choices.clients] or [
         Person(serial=n) for n in choices.clients]
     many = len(clients) > 1
-    who = "petitioners" if many else "petitioner"
-    who_cap = who.capitalize()
     acc = f"Accused No{'s' if many else ''}. {_nums([c.serial or 0 for c in clients])}"
     district = _v(fir.district, "[District]")
-    ps = _v(fir.police_station, "[Police Station]")
-    crime = _v(fir.fir_number, "[Crime No.]")
-    sections = re.sub(r"\s*,\s*", ", ", _v(fir.acts_sections, "[sections]"))
-    if not district.lower().endswith("district"):
-        district_name = f"{district} District"
-    else:
-        district_name = district
+    fields = {
+        "DISTRICT": district,
+        "DISTRICT_UPPER": _upper(district),
+        "DISTRICT_NAME": district if district.lower().endswith("district") else f"{district} District",
+        "PS": _v(fir.police_station, "[Police Station]"),
+        "CRIME": _v(fir.fir_number, "[Crime No.]"),
+        "SECTIONS": re.sub(r"\s*,\s*", ", ", _v(fir.acts_sections, "[sections]")),
+        "YEAR": str(date.today().year),
+        "SECTION": sec,
+        "ACT_UPPER": act.upper(),
+        "ACCUSED": acc,
+        "ACCUSED_UPPER": acc.upper(),
+        "RELIEF_UPPER": "REGULAR BAIL" if kind == "regular" else "ANTICIPATORY BAIL",
+        "EARLIER_DETAILS": (choices.earlier_details.strip()
+                            or "[court, petition number, date and result]"),
+        "ORDER_CASE": (order.case_number if order else "") or "[petition number]",
+        "ORDER_COURT": (order.court if order else "") or "[court]",
+        "ORDER_RESULT": RESULT_WORDS[order.result] if order else "[result]",
+        "ORDER_DATE": (order.order_date if order else "") or "[date]",
+    }
+    earlier = ("order" if order is not None else
+               "none" if choices.earlier_application == "none" else "details")
+    return Frame(template=current_template(choices.court), kind=kind,
+                 provision=f"Section {sec} {code}", who="petitioners" if many else "petitioner",
+                 many=many, fields=fields, case={"kind": kind, "earlier": earlier},
+                 petitioners=[Para(style="left", text=f"{_party(c)}.") for c in clients])
 
-    high = choices.court == "high_court"
-    head = [
-        Para(style="center_bold",
-             text=f"IN {HIGH_COURT}" if high else
-             f"IN THE COURT OF THE HON'BLE PRINCIPAL DISTRICT AND SESSIONS JUDGE AT "
-             f"{_upper(district)}"),
-        Para(style="center", text=f"{'CRIMINAL PETITION' if high else 'Crl.M.P.'} No. [      ] "
-                                  f"of {date.today().year}"),
-        Para(style="left", text="Between:"),
-    ]
-    for c in clients:
-        head.append(Para(style="left", text=f"{_party(c)}."))
-    respondent = (
-        f"The State of Telangana, represented by its Public Prosecutor, High Court for the "
-        f"State of Telangana at Hyderabad, through the Station House Officer, {ps} Police "
-        f"Station, {district_name}." if high else
-        f"The State of Telangana, represented by the Station House Officer, {ps} Police "
-        f"Station, {district_name}, through the Public Prosecutor.")
-    head += [
-        Para(style="right", text=f"... {who_cap}/{acc}"),
-        Para(style="center", text="And"),
-        Para(style="left", text=respondent),
-        Para(style="right", text="... Respondent/Complainant"),
-        Para(style="center_bold",
-             text=f"{'CRIMINAL ' if high else ''}PETITION FILED UNDER SECTION {sec} OF "
-                  f"{act.upper()} ON BEHALF OF THE {who.upper()}/{acc.upper()} SEEKING "
-                  f"{'REGULAR BAIL' if kind == 'regular' else 'ANTICIPATORY BAIL'}"),
-        Para(style="body", text=f"In Crime No. {crime} of {ps} Police Station, registered for "
-                                f"the offences punishable under Sections {sections}."),
-        Para(style="body", text=f"The {who} above named respectfully submit"
-                                f"{'' if many else 's'} as follows:"),
-    ]
 
-    if kind == "regular":
-        custody = (f"The {who} {'were' if many else 'was'} arrested in this crime on "
-                   f"[date of arrest] and {'are' if many else 'is'} in judicial custody "
-                   f"since then.")
-    else:
-        custody = (f"The {who} apprehend{'' if many else 's'} arrest in this crime at the "
-                   f"hands of the respondent police.")
-    undertaking = (f"The {who} {'are' if many else 'is'} ready to abide by any conditions "
-                   f"this Hon'ble Court may impose, and undertake{'' if many else 's'} to "
-                   f"cooperate with the investigation and not to tamper with evidence or "
-                   f"influence witnesses.")
-    earlier = earlier_paragraph(who, many, choices, order)
-
-    if kind == "regular":
-        relief = f"enlarge the {who} on bail"
-    else:
-        relief = (f"direct the Station House Officer, {ps} Police Station, to release the "
-                  f"{who} on bail in the event of arrest")
-    prayer = (f"It is therefore prayed that this Hon'ble Court may be pleased to {relief} in "
-              f"Crime No. {crime} of {ps} Police Station, on such terms and conditions as this "
-              f"Hon'ble Court may deem fit and proper, and pass such other order or orders as "
-              f"this Hon'ble Court deems fit in the circumstances of the case, in the interest "
-              f"of justice.")
-    tail = [
-        Para(style="left", text=f"Place: {'Hyderabad' if high else district}"),
-        Para(style="left", text="Date: [      ]"),
-        Para(style="right", text=f"Counsel for the {who_cap}"),
-    ]
-    return {"kind": kind, "provision": f"Section {sec} {code}", "head": head,
-            "closing": [custody, undertaking, earlier], "prayer": prayer, "tail": tail,
-            "who": who}
+def rule_parts(fir: CctnsFir, procedure: str | None, choices: Choices,
+               order: OrderSummary | None = None) -> dict:
+    """The template's own text for this case, without the facts and grounds, split into the
+    heading block, the numbered closing paragraphs, the prayer and the signature lines."""
+    fr = frame(fir, procedure, choices, order)
+    out = fr.render([], [])
+    first = next(i for i, r in enumerate(out) if r.number)
+    last = max(i for i, r in enumerate(out) if r.number)
+    return {"kind": fr.kind, "provision": fr.provision, "who": fr.who,
+            "template": fr.template.key,
+            "head": [Para(style=r.style, text=r.text) for r in out[:first]],
+            "closing": [re.sub(r"^\d+\. ", "", r.text) for r in out[first:last + 1]],
+            "prayer": out[last + 1].text,
+            "tail": [Para(style=r.style, text=r.text) for r in out[last + 2:]]}
 
 
 # ---------------------------------------------------------------- the AI-written parts
 
 SYSTEM = """You draft bail petitions for a criminal defence advocate in Telangana, India, \
-filing before a Sessions Court. You write two parts only: the facts paragraph and the \
-grounds. The court heading, parties, custody, undertaking, earlier applications and prayer \
-are added separately as their own paragraphs, so never mention the arrest date, custody \
+filing before a Sessions Court or the High Court. You write two parts only: the facts \
+paragraph and the grounds. The court heading, parties, custody, undertaking, earlier \
+applications and prayer come from the court's standard template, so never mention the arrest date, custody \
 status, willingness to abide by conditions or earlier bail applications in the facts or the \
 grounds: that would repeat them.
 
@@ -363,35 +340,31 @@ def draft_petition(doc: RawDocument, fir: CctnsFir, analysis: CaseAnalysisResult
     "BNS"/"IPC"), or None while the lawyer has not decided. notes are the lawyer's own
     words given at upload ("anything else I should know?"). order is an earlier bail order,
     own_draft the lawyer's draft to restructure, extra any other documents (remand report)."""
-    parts = rule_parts(fir, procedure, choices, order)
+    fr = frame(fir, procedure, choices, order)
     body = llm.structured(
         system=SYSTEM,
-        user=build_prompt(doc, fir, analysis, choices, parts["kind"], parts["who"], notes,
+        user=build_prompt(doc, fir, analysis, choices, fr.kind, fr.who, notes,
                           order, own_draft, extra),
         output=PetitionBody,
     )
     finder = QuoteFinder(doc)
-    paras = list(parts["head"])
-    n = 1
-    paras.append(Para(style="body", text=f"{n}. {body.facts.strip()}"))
+    # The standard template for the court, with the AI's facts and grounds in its slots.
+    out = fr.render([body.facts.strip()], [g.text.strip() for g in body.grounds])
+    paras = [Para(style=r.style, text=r.text) for r in out]
     sources: list[GroundSource] = []
-    for g in body.grounds:
-        n += 1
-        paras.append(Para(style="body", text=f"{n}. {g.text.strip()}"))
-        if g.quote.strip():
-            sources.append(GroundSource(number=n, evidence=finder.find(g.quote)))
-    for text in parts["closing"]:
-        n += 1
-        paras.append(Para(style="body", text=f"{n}. {text}"))
-    paras.append(Para(style="body", text=parts["prayer"]))
-    paras += parts["tail"]
+    for r in out:
+        if r.slot == "GROUNDS" and body.grounds[r.index].quote.strip():
+            sources.append(GroundSource(number=r.number,
+                                        evidence=finder.find(body.grounds[r.index].quote)))
     cites = check_citations(paras, CaseLaw(offences=offences, procedure=procedure,
                                            offence_date=field_date(fir.occurrence_from)))
     return Draft(
+        template=fr.template.key,
+        template_title=fr.template.label,
         citations=cites,
         citation_problems=sum(1 for c in cites if c.status != "ok"),
-        petition_type=parts["kind"],
-        provision=parts["provision"],
+        petition_type=fr.kind,
+        provision=fr.provision,
         paragraphs=paras,
         ground_sources=sources,
         unverified_quotes=sum(1 for s in sources if not s.evidence.found),

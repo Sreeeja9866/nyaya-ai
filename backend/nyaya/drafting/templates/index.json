@@ -1,0 +1,29 @@
+{
+  "about": "Standard bail petition templates. Each file is fixed: its sha256 is checked when it is loaded. To change a format, add a new file and a new entry with the next version, then point 'current' at it. Never edit or remove an entry. See docs/adr/0007-standard-templates.md.",
+  "current": {
+    "sessions": "district-court@1",
+    "high_court": "high-court@1"
+  },
+  "templates": [
+    {
+      "id": "district-court",
+      "version": 1,
+      "court": "sessions",
+      "title": "Bail petition before the District and Sessions Court, Telangana",
+      "file": "district-court.v1.txt",
+      "sha256": "5afaa172dd0f1a010a5f94fbb40e4450368fa318d02c4c233f53be924c524587",
+      "status": "Format from the advocate's review; written sign-off pending",
+      "added": "2026-12-18"
+    },
+    {
+      "id": "high-court",
+      "version": 1,
+      "court": "high_court",
+      "title": "Criminal petition for bail before the High Court for the State of Telangana",
+      "file": "high-court.v1.txt",
+      "sha256": "428c96e3a2d0797ae1433bfeb1b3e846a28f62d87cca0a71358a318004ba373e",
+      "status": "Format to be confirmed by the advocate",
+      "added": "2026-12-18"
+    }
+  ]
+}

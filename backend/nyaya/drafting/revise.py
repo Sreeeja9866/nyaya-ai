@@ -31,6 +31,7 @@ from nyaya.verification.citations import CaseLaw, verify
 from nyaya.verification.figures import FigureIndex
 
 from .petition import Draft, DraftNote, GroundSource, Para, check_citations
+from .templates import is_template_text, only_fills_blanks
 
 # The suggestion chips under a draft. A fixed list, so a chip can never carry a prompt the
 # advocate did not see. The family-circumstances chip needs facts, so the AI will ask for them.
@@ -40,7 +41,7 @@ FOLLOW_UPS = (
     "Add a ground on the client's family circumstances",
     "Add a ground on parity with the co-accused",
     "Make the language simpler",
-    "Make the prayer shorter",
+    "Make the grounds more concise",
 )
 
 
@@ -87,7 +88,10 @@ SYSTEM = """You revise a bail petition draft for a criminal defence advocate in 
 India, at their request. The draft is shown paragraph by paragraph as [P<n>]. Paragraphs \
 marked (fixed) are built by rules: the court heading, parties, title, crime line and \
 signature lines. Never change them; if the request is about them, make no change and say in \
-the reply that the advocate can edit those lines directly in the draft.
+the reply that the advocate can edit those lines directly in the draft. Paragraphs marked \
+(standard) are the court's standard template text (custody, undertaking, earlier \
+applications, prayer): you may only fill their [square-bracket blanks] with a fact the \
+advocate gives, keeping every other word; never delete them, and add new grounds before them.
 
 How to revise:
 - Make the smallest set of changes that does what the advocate asked. Leave every other \
@@ -139,7 +143,9 @@ def build_prompt(doc: RawDocument | None, fir: CctnsFir | None, draft: Draft,
              f"Petition: {draft.petition_type} bail under {draft.provision}.", "",
              "The current draft:"]
     for i, p in enumerate(draft.paragraphs):
-        lines.append(f"[P{i}]{'' if i in editable else ' (fixed)'} {p.text}")
+        mark = (" (fixed)" if i not in editable else
+                " (standard)" if is_template_text(draft.template, p.text) else "")
+        lines.append(f"[P{i}]{mark} {p.text}")
     law = statute_context(fir)
     if law:
         lines += ["", law]
@@ -250,6 +256,11 @@ def revise_draft(doc: RawDocument | None, fir: CctnsFir | None, draft: Draft, re
                            notes=list(old_notes.get(i, []))))
 
     editable = _editable(old)
+    # The court template's own paragraphs (custody, undertaking, earlier applications, prayer):
+    # the AI may only fill their [blanks]. Text the lawyer rewrote is no longer template text.
+    standard = {i for i in editable if is_template_text(draft.template, old[i].text)}
+    kept_standard = ("it is standard text from the court's template, and I can only fill its "
+                     "blanks; you can edit it directly in the draft")
     inserts: dict[int, list[_Item]] = {}
     touched: set[int] = set()
     refused: list[str] = []
@@ -277,6 +288,13 @@ def revise_draft(doc: RawDocument | None, fir: CctnsFir | None, draft: Draft, re
                 refused.append("I can't change the court heading, parties, title or signature "
                                "lines; edit them directly in the draft.")
             continue
+        if ch.action == "insert_after" and i in standard and numbers[i]:
+            # new grounds go with the other grounds, never inside the template's closing part
+            i = max((j for j in range(i) if numbers[j] and j not in standard), default=-1)
+            if i < 0:
+                refused.append("New paragraphs go among the grounds, before the standard "
+                               "closing paragraphs.")
+                continue
         if ch.action == "insert_after":
             if not numbers[i]:
                 refused.append("New paragraphs go among the numbered paragraphs, before the "
@@ -293,11 +311,17 @@ def revise_draft(doc: RawDocument | None, fir: CctnsFir | None, draft: Draft, re
             continue
         touched.add(i)
         current = items[i]
+        if i in standard and ch.action == "delete":
+            refused.append(f"I left {_label(current, numbers[i])} as it was: {kept_standard}.")
+            continue
         if ch.action == "delete":
             items[i] = None
             applied = True
             continue
         new = make(ch, numbered=current.numbered, style=current.style)
+        if i in standard and not isinstance(new, str) and not only_fills_blanks(current.body,
+                                                                                new.body):
+            new = kept_standard
         if isinstance(new, str):
             refused.append(f"I left {_label(current, numbers[i])} as it was: {new}.")
         else:

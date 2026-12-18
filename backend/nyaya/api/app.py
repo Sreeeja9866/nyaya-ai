@@ -6,6 +6,7 @@ for the request only and never stored (ADR 0004). Access for the pilot is by inv
 """
 from __future__ import annotations
 
+import html
 import re
 import time
 from importlib.resources import files
@@ -21,6 +22,7 @@ from nyaya.api.access import Access, ai_call, get_access, tester
 from nyaya.api.feedback import Feedback, record
 from nyaya.devtools.sample_documents import sample_draft_docx, sample_order_pdf
 from nyaya.devtools.sample_fir import sample_fir_pdf
+from nyaya.drafting import templates
 from nyaya.drafting.docx_export import to_docx
 from nyaya.drafting.imported import (
     ReviewResult,
@@ -40,6 +42,10 @@ from nyaya.llm import LLM, ClaudeLLM, LLMError, LLMNotConfigured, LLMRefused, ai
 from nyaya.llm.provider import MODEL, SETUP_HELP
 
 app = FastAPI(title="Nyaya AI", version="0.2.0", docs_url=None, redoc_url=None)
+
+# Refuse to start if a standard template was altered: every petition must come from the
+# recorded, fixed text (#37). Raises TemplateError with what to do.
+templates.all_templates()
 
 SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
@@ -185,6 +191,51 @@ def sample_draft() -> Response:
         media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         headers={"Content-Disposition": 'attachment; filename="synthetic-draft.docx"'},
     )
+
+
+@app.get("/api/templates")
+def list_templates() -> list[dict]:
+    """The standard petition templates, current and earlier versions (#37)."""
+    cur = set(templates.manifest()["current"].values())
+    return [{"key": t.key, "id": t.id, "version": t.version, "court": t.court, "title": t.title,
+             "status": t.status, "sha256": e["sha256"], "added": e.get("added"),
+             "current": t.key in cur}
+            for e in templates.manifest()["templates"] for t in [templates.get(
+                f"{e['id']}@{e['version']}")]]
+
+
+@app.get("/templates/{tid}/v{version}.docx")
+def template_docx(tid: str, version: int) -> Response:
+    """The whole template in Word, every variant labelled, for the advocate to review."""
+    t = templates.get(f"{tid}@{version}")
+    if t is None:
+        raise HTTPException(404, {"code": "no_template", "message": "No such template."})
+    paras = [Para(style="center_bold", text=f"STANDARD TEMPLATE: {t.label.upper()}"),
+             Para(style="center", text=f"Status: {t.status}"),
+             *[Para(style=s, text=x) for s, x in templates.sample(t)]]
+    return Response(
+        to_docx(paras),
+        media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        headers={"Content-Disposition": f'attachment; filename="template-{t.id}-v{t.version}.docx"'},
+    )
+
+
+@app.get("/templates", response_class=HTMLResponse)
+def templates_page() -> str:
+    esc = html.escape
+    rows = []
+    for t in list_templates():
+        tpl = templates.get(t["key"])
+        body = "".join(
+            f'<p class="{s}">{esc(x)}</p>' for s, x in templates.sample(tpl))
+        rows.append(
+            f'<section><h2>{esc(t["title"])}, version {t["version"]}'
+            f'{" <span class=tag>in use</span>" if t["current"] else " <span class=old>earlier version</span>"}</h2>'
+            f'<p class="muted">{esc(t["status"])}. Added {esc(t["added"] or "")}. Fingerprint '
+            f'<code>{t["sha256"][:16]}</code>. '
+            f'<a href="/templates/{t["id"]}/v{t["version"]}.docx">Download as Word</a></p>'
+            f'<div class="paper">{body}</div></section>')
+    return _page("templates.html").replace("<!--TEMPLATES-->", "\n".join(rows))
 
 
 @app.get("/sample-order.pdf")
@@ -371,7 +422,7 @@ def draft(req: DraftRequest, llm: Annotated[LLM, Depends(get_llm)], who: AiCall)
            grounds=len(d.ground_sources), unverified=d.unverified_quotes,
            citations=len(d.citations), citation_problems=d.citation_problems,
            with_analysis=req.analysis is not None, with_notes=bool(req.notes.strip()),
-           court=req.choices.court, with_order=req.order is not None,
+           court=req.choices.court, template=d.template, with_order=req.order is not None,
            restructured=bool(req.own_draft), extra=len(req.extra), **_tokens(llm))
     return d
 

@@ -1,0 +1,41 @@
+# Nyaya AI standard template: bail petition before the District and Sessions Court, Telangana.
+#
+# This file is fixed. Its fingerprint is recorded in index.json and checked every time Nyaya
+# starts, so a petition is never drafted from an altered template. To change the format, add a
+# new file (district-court.v2.txt) and a new entry in index.json; this one stays as it is.
+#
+# How to read it:
+#   [style flags] text   One paragraph. Styles: center_bold, center, left, right, body.
+#                        "numbered" paragraphs get the next paragraph number.
+#                        kind=regular or kind=anticipatory, earlier=none, earlier=details or
+#                        earlier=order: the paragraph is used only in that case.
+#   {FACTS} {GROUNDS}    Written by the AI from the FIR and the lawyer's papers (numbered).
+#   {PETITIONERS}        One paragraph per client, from the FIR.
+#   {NAME}               Filled in from the FIR and the lawyer's answers.
+#   {one|many}           The first form for one petitioner, the second for several.
+#   [      ]             A blank left for the lawyer.
+
+[center_bold] IN THE COURT OF THE HON'BLE PRINCIPAL DISTRICT AND SESSIONS JUDGE AT {DISTRICT_UPPER}
+[center] Crl.M.P. No. [      ] of {YEAR}
+[left] Between:
+{PETITIONERS}
+[right] ... {Petitioner|Petitioners}/{ACCUSED}
+[center] And
+[left] The State of Telangana, represented by the Station House Officer, {PS} Police Station, {DISTRICT_NAME}, through the Public Prosecutor.
+[right] ... Respondent/Complainant
+[center_bold] PETITION FILED UNDER SECTION {SECTION} OF {ACT_UPPER} ON BEHALF OF THE {PETITIONER|PETITIONERS}/{ACCUSED_UPPER} SEEKING {RELIEF_UPPER}
+[body] In Crime No. {CRIME} of {PS} Police Station, registered for the offences punishable under Sections {SECTIONS}.
+[body] The {petitioner|petitioners} above named respectfully {submits|submit} as follows:
+{FACTS}
+{GROUNDS}
+[body numbered kind=regular] The {petitioner|petitioners} {was|were} arrested in this crime on [date of arrest] and {is|are} in judicial custody since then.
+[body numbered kind=anticipatory] The {petitioner|petitioners} {apprehends|apprehend} arrest in this crime at the hands of the respondent police.
+[body numbered] The {petitioner|petitioners} {is|are} ready to abide by any conditions this Hon'ble Court may impose, and {undertakes|undertake} to cooperate with the investigation and not to tamper with evidence or influence witnesses.
+[body numbered earlier=none] The {petitioner|petitioners} {has|have} not filed any other bail petition in respect of this crime before this Hon'ble Court or any other court.
+[body numbered earlier=details] The {petitioner|petitioners} had earlier filed a bail petition in this crime: {EARLIER_DETAILS}.
+[body numbered earlier=order] The {petitioner|petitioners} had earlier filed {ORDER_CASE} before the {ORDER_COURT}, which was {ORDER_RESULT} by order dated {ORDER_DATE}. A copy of that order is filed with this petition. No other bail petition is pending in respect of this crime.
+[body kind=regular] It is therefore prayed that this Hon'ble Court may be pleased to enlarge the {petitioner|petitioners} on bail in Crime No. {CRIME} of {PS} Police Station, on such terms and conditions as this Hon'ble Court may deem fit and proper, and pass such other order or orders as this Hon'ble Court deems fit in the circumstances of the case, in the interest of justice.
+[body kind=anticipatory] It is therefore prayed that this Hon'ble Court may be pleased to direct the Station House Officer, {PS} Police Station, to release the {petitioner|petitioners} on bail in the event of arrest in Crime No. {CRIME} of {PS} Police Station, on such terms and conditions as this Hon'ble Court may deem fit and proper, and pass such other order or orders as this Hon'ble Court deems fit in the circumstances of the case, in the interest of justice.
+[left] Place: {DISTRICT}
+[left] Date: [      ]
+[right] Counsel for the {Petitioner|Petitioners}

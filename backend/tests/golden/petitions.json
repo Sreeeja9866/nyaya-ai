@@ -1,0 +1,855 @@
+{
+ "sessions|in_custody|1": {
+  "template": "district-court@1",
+  "paragraphs": [
+   [
+    "center_bold",
+    "IN THE COURT OF THE HON'BLE PRINCIPAL DISTRICT AND SESSIONS JUDGE AT SAMPLE DISTRICT"
+   ],
+   [
+    "center",
+    "Crl.M.P. No. [      ] of {YEAR}"
+   ],
+   [
+    "left",
+    "Between:"
+   ],
+   [
+    "left",
+    "A. Testperson, S/o C. Testperson, aged 34 years, R/o Placeholder Street, Sample Mandal, Sample District, Telangana 500000."
+   ],
+   [
+    "right",
+    "... Petitioner/Accused No. 1"
+   ],
+   [
+    "center",
+    "And"
+   ],
+   [
+    "left",
+    "The State of Telangana, represented by the Station House Officer, Synthetic Nagar Police Station, Sample District, through the Public Prosecutor."
+   ],
+   [
+    "right",
+    "... Respondent/Complainant"
+   ],
+   [
+    "center_bold",
+    "PETITION FILED UNDER SECTION 483 OF THE BHARATIYA NAGARIK SURAKSHA SANHITA, 2023 ON BEHALF OF THE PETITIONER/ACCUSED NO. 1 SEEKING REGULAR BAIL"
+   ],
+   [
+    "body",
+    "In Crime No. 0123/2024 of Synthetic Nagar Police Station, registered for the offences punishable under Sections 318(4), 316(2), r/w 3(5) BNS."
+   ],
+   [
+    "body",
+    "The petitioner above named respectfully submits as follows:"
+   ],
+   [
+    "body",
+    "1. It is alleged that on 15.06.2024 the accused visited the shop of the de facto complainant and took an advance of Rs. 2,00,000/- for goods [details]."
+   ],
+   [
+    "body",
+    "2. The dispute is commercial in nature."
+   ],
+   [
+    "body",
+    "3. Bail is the rule and jail the exception."
+   ],
+   [
+    "body",
+    "4. Invented ground."
+   ],
+   [
+    "body",
+    "5. The petitioner was arrested in this crime on [date of arrest] and is in judicial custody since then."
+   ],
+   [
+    "body",
+    "6. The petitioner is ready to abide by any conditions this Hon'ble Court may impose, and undertakes to cooperate with the investigation and not to tamper with evidence or influence witnesses."
+   ],
+   [
+    "body",
+    "7. The petitioner has not filed any other bail petition in respect of this crime before this Hon'ble Court or any other court."
+   ],
+   [
+    "body",
+    "It is therefore prayed that this Hon'ble Court may be pleased to enlarge the petitioner on bail in Crime No. 0123/2024 of Synthetic Nagar Police Station, on such terms and conditions as this Hon'ble Court may deem fit and proper, and pass such other order or orders as this Hon'ble Court deems fit in the circumstances of the case, in the interest of justice."
+   ],
+   [
+    "left",
+    "Place: Sample District"
+   ],
+   [
+    "left",
+    "Date: [      ]"
+   ],
+   [
+    "right",
+    "Counsel for the Petitioner"
+   ]
+  ]
+ },
+ "sessions|in_custody|2": {
+  "template": "district-court@1",
+  "paragraphs": [
+   [
+    "center_bold",
+    "IN THE COURT OF THE HON'BLE PRINCIPAL DISTRICT AND SESSIONS JUDGE AT SAMPLE DISTRICT"
+   ],
+   [
+    "center",
+    "Crl.M.P. No. [      ] of {YEAR}"
+   ],
+   [
+    "left",
+    "Between:"
+   ],
+   [
+    "left",
+    "A. Testperson, S/o C. Testperson, aged 34 years, R/o Placeholder Street, Sample Mandal, Sample District, Telangana 500000."
+   ],
+   [
+    "left",
+    "B. Testperson, S/o C. Testperson, aged 31 years, Occ: Driver, R/o Placeholder Street, Sample Mandal, Sample District, Telangana 500000."
+   ],
+   [
+    "right",
+    "... Petitioners/Accused Nos. 1 and 2"
+   ],
+   [
+    "center",
+    "And"
+   ],
+   [
+    "left",
+    "The State of Telangana, represented by the Station House Officer, Synthetic Nagar Police Station, Sample District, through the Public Prosecutor."
+   ],
+   [
+    "right",
+    "... Respondent/Complainant"
+   ],
+   [
+    "center_bold",
+    "PETITION FILED UNDER SECTION 483 OF THE BHARATIYA NAGARIK SURAKSHA SANHITA, 2023 ON BEHALF OF THE PETITIONERS/ACCUSED NOS. 1 AND 2 SEEKING REGULAR BAIL"
+   ],
+   [
+    "body",
+    "In Crime No. 0123/2024 of Synthetic Nagar Police Station, registered for the offences punishable under Sections 318(4), 316(2), r/w 3(5) BNS."
+   ],
+   [
+    "body",
+    "The petitioners above named respectfully submit as follows:"
+   ],
+   [
+    "body",
+    "1. It is alleged that on 15.06.2024 the accused visited the shop of the de facto complainant and took an advance of Rs. 2,00,000/- for goods [details]."
+   ],
+   [
+    "body",
+    "2. The dispute is commercial in nature."
+   ],
+   [
+    "body",
+    "3. Bail is the rule and jail the exception."
+   ],
+   [
+    "body",
+    "4. Invented ground."
+   ],
+   [
+    "body",
+    "5. The petitioners were arrested in this crime on [date of arrest] and are in judicial custody since then."
+   ],
+   [
+    "body",
+    "6. The petitioners are ready to abide by any conditions this Hon'ble Court may impose, and undertake to cooperate with the investigation and not to tamper with evidence or influence witnesses."
+   ],
+   [
+    "body",
+    "7. The petitioners have not filed any other bail petition in respect of this crime before this Hon'ble Court or any other court."
+   ],
+   [
+    "body",
+    "It is therefore prayed that this Hon'ble Court may be pleased to enlarge the petitioners on bail in Crime No. 0123/2024 of Synthetic Nagar Police Station, on such terms and conditions as this Hon'ble Court may deem fit and proper, and pass such other order or orders as this Hon'ble Court deems fit in the circumstances of the case, in the interest of justice."
+   ],
+   [
+    "left",
+    "Place: Sample District"
+   ],
+   [
+    "left",
+    "Date: [      ]"
+   ],
+   [
+    "right",
+    "Counsel for the Petitioners"
+   ]
+  ]
+ },
+ "sessions|not_arrested|1": {
+  "template": "district-court@1",
+  "paragraphs": [
+   [
+    "center_bold",
+    "IN THE COURT OF THE HON'BLE PRINCIPAL DISTRICT AND SESSIONS JUDGE AT SAMPLE DISTRICT"
+   ],
+   [
+    "center",
+    "Crl.M.P. No. [      ] of {YEAR}"
+   ],
+   [
+    "left",
+    "Between:"
+   ],
+   [
+    "left",
+    "A. Testperson, S/o C. Testperson, aged 34 years, R/o Placeholder Street, Sample Mandal, Sample District, Telangana 500000."
+   ],
+   [
+    "right",
+    "... Petitioner/Accused No. 1"
+   ],
+   [
+    "center",
+    "And"
+   ],
+   [
+    "left",
+    "The State of Telangana, represented by the Station House Officer, Synthetic Nagar Police Station, Sample District, through the Public Prosecutor."
+   ],
+   [
+    "right",
+    "... Respondent/Complainant"
+   ],
+   [
+    "center_bold",
+    "PETITION FILED UNDER SECTION 482 OF THE BHARATIYA NAGARIK SURAKSHA SANHITA, 2023 ON BEHALF OF THE PETITIONER/ACCUSED NO. 1 SEEKING ANTICIPATORY BAIL"
+   ],
+   [
+    "body",
+    "In Crime No. 0123/2024 of Synthetic Nagar Police Station, registered for the offences punishable under Sections 318(4), 316(2), r/w 3(5) BNS."
+   ],
+   [
+    "body",
+    "The petitioner above named respectfully submits as follows:"
+   ],
+   [
+    "body",
+    "1. It is alleged that on 15.06.2024 the accused visited the shop of the de facto complainant and took an advance of Rs. 2,00,000/- for goods [details]."
+   ],
+   [
+    "body",
+    "2. The dispute is commercial in nature."
+   ],
+   [
+    "body",
+    "3. Bail is the rule and jail the exception."
+   ],
+   [
+    "body",
+    "4. Invented ground."
+   ],
+   [
+    "body",
+    "5. The petitioner apprehends arrest in this crime at the hands of the respondent police."
+   ],
+   [
+    "body",
+    "6. The petitioner is ready to abide by any conditions this Hon'ble Court may impose, and undertakes to cooperate with the investigation and not to tamper with evidence or influence witnesses."
+   ],
+   [
+    "body",
+    "7. The petitioner has not filed any other bail petition in respect of this crime before this Hon'ble Court or any other court."
+   ],
+   [
+    "body",
+    "It is therefore prayed that this Hon'ble Court may be pleased to direct the Station House Officer, Synthetic Nagar Police Station, to release the petitioner on bail in the event of arrest in Crime No. 0123/2024 of Synthetic Nagar Police Station, on such terms and conditions as this Hon'ble Court may deem fit and proper, and pass such other order or orders as this Hon'ble Court deems fit in the circumstances of the case, in the interest of justice."
+   ],
+   [
+    "left",
+    "Place: Sample District"
+   ],
+   [
+    "left",
+    "Date: [      ]"
+   ],
+   [
+    "right",
+    "Counsel for the Petitioner"
+   ]
+  ]
+ },
+ "sessions|not_arrested|2": {
+  "template": "district-court@1",
+  "paragraphs": [
+   [
+    "center_bold",
+    "IN THE COURT OF THE HON'BLE PRINCIPAL DISTRICT AND SESSIONS JUDGE AT SAMPLE DISTRICT"
+   ],
+   [
+    "center",
+    "Crl.M.P. No. [      ] of {YEAR}"
+   ],
+   [
+    "left",
+    "Between:"
+   ],
+   [
+    "left",
+    "A. Testperson, S/o C. Testperson, aged 34 years, R/o Placeholder Street, Sample Mandal, Sample District, Telangana 500000."
+   ],
+   [
+    "left",
+    "B. Testperson, S/o C. Testperson, aged 31 years, Occ: Driver, R/o Placeholder Street, Sample Mandal, Sample District, Telangana 500000."
+   ],
+   [
+    "right",
+    "... Petitioners/Accused Nos. 1 and 2"
+   ],
+   [
+    "center",
+    "And"
+   ],
+   [
+    "left",
+    "The State of Telangana, represented by the Station House Officer, Synthetic Nagar Police Station, Sample District, through the Public Prosecutor."
+   ],
+   [
+    "right",
+    "... Respondent/Complainant"
+   ],
+   [
+    "center_bold",
+    "PETITION FILED UNDER SECTION 482 OF THE BHARATIYA NAGARIK SURAKSHA SANHITA, 2023 ON BEHALF OF THE PETITIONERS/ACCUSED NOS. 1 AND 2 SEEKING ANTICIPATORY BAIL"
+   ],
+   [
+    "body",
+    "In Crime No. 0123/2024 of Synthetic Nagar Police Station, registered for the offences punishable under Sections 318(4), 316(2), r/w 3(5) BNS."
+   ],
+   [
+    "body",
+    "The petitioners above named respectfully submit as follows:"
+   ],
+   [
+    "body",
+    "1. It is alleged that on 15.06.2024 the accused visited the shop of the de facto complainant and took an advance of Rs. 2,00,000/- for goods [details]."
+   ],
+   [
+    "body",
+    "2. The dispute is commercial in nature."
+   ],
+   [
+    "body",
+    "3. Bail is the rule and jail the exception."
+   ],
+   [
+    "body",
+    "4. Invented ground."
+   ],
+   [
+    "body",
+    "5. The petitioners apprehend arrest in this crime at the hands of the respondent police."
+   ],
+   [
+    "body",
+    "6. The petitioners are ready to abide by any conditions this Hon'ble Court may impose, and undertake to cooperate with the investigation and not to tamper with evidence or influence witnesses."
+   ],
+   [
+    "body",
+    "7. The petitioners have not filed any other bail petition in respect of this crime before this Hon'ble Court or any other court."
+   ],
+   [
+    "body",
+    "It is therefore prayed that this Hon'ble Court may be pleased to direct the Station House Officer, Synthetic Nagar Police Station, to release the petitioners on bail in the event of arrest in Crime No. 0123/2024 of Synthetic Nagar Police Station, on such terms and conditions as this Hon'ble Court may deem fit and proper, and pass such other order or orders as this Hon'ble Court deems fit in the circumstances of the case, in the interest of justice."
+   ],
+   [
+    "left",
+    "Place: Sample District"
+   ],
+   [
+    "left",
+    "Date: [      ]"
+   ],
+   [
+    "right",
+    "Counsel for the Petitioners"
+   ]
+  ]
+ },
+ "high_court|in_custody|1": {
+  "template": "high-court@1",
+  "paragraphs": [
+   [
+    "center_bold",
+    "IN THE HIGH COURT FOR THE STATE OF TELANGANA AT HYDERABAD"
+   ],
+   [
+    "center",
+    "CRIMINAL PETITION No. [      ] of {YEAR}"
+   ],
+   [
+    "left",
+    "Between:"
+   ],
+   [
+    "left",
+    "A. Testperson, S/o C. Testperson, aged 34 years, R/o Placeholder Street, Sample Mandal, Sample District, Telangana 500000."
+   ],
+   [
+    "right",
+    "... Petitioner/Accused No. 1"
+   ],
+   [
+    "center",
+    "And"
+   ],
+   [
+    "left",
+    "The State of Telangana, represented by its Public Prosecutor, High Court for the State of Telangana at Hyderabad, through the Station House Officer, Synthetic Nagar Police Station, Sample District."
+   ],
+   [
+    "right",
+    "... Respondent/Complainant"
+   ],
+   [
+    "center_bold",
+    "CRIMINAL PETITION FILED UNDER SECTION 483 OF THE BHARATIYA NAGARIK SURAKSHA SANHITA, 2023 ON BEHALF OF THE PETITIONER/ACCUSED NO. 1 SEEKING REGULAR BAIL"
+   ],
+   [
+    "body",
+    "In Crime No. 0123/2024 of Synthetic Nagar Police Station, registered for the offences punishable under Sections 318(4), 316(2), r/w 3(5) BNS."
+   ],
+   [
+    "body",
+    "The petitioner above named respectfully submits as follows:"
+   ],
+   [
+    "body",
+    "1. It is alleged that on 15.06.2024 the accused visited the shop of the de facto complainant and took an advance of Rs. 2,00,000/- for goods [details]."
+   ],
+   [
+    "body",
+    "2. The dispute is commercial in nature."
+   ],
+   [
+    "body",
+    "3. Bail is the rule and jail the exception."
+   ],
+   [
+    "body",
+    "4. Invented ground."
+   ],
+   [
+    "body",
+    "5. The petitioner was arrested in this crime on [date of arrest] and is in judicial custody since then."
+   ],
+   [
+    "body",
+    "6. The petitioner is ready to abide by any conditions this Hon'ble Court may impose, and undertakes to cooperate with the investigation and not to tamper with evidence or influence witnesses."
+   ],
+   [
+    "body",
+    "7. The petitioner has not filed any other bail petition in respect of this crime before this Hon'ble Court or any other court."
+   ],
+   [
+    "body",
+    "It is therefore prayed that this Hon'ble Court may be pleased to enlarge the petitioner on bail in Crime No. 0123/2024 of Synthetic Nagar Police Station, on such terms and conditions as this Hon'ble Court may deem fit and proper, and pass such other order or orders as this Hon'ble Court deems fit in the circumstances of the case, in the interest of justice."
+   ],
+   [
+    "left",
+    "Place: Hyderabad"
+   ],
+   [
+    "left",
+    "Date: [      ]"
+   ],
+   [
+    "right",
+    "Counsel for the Petitioner"
+   ]
+  ]
+ },
+ "high_court|in_custody|2": {
+  "template": "high-court@1",
+  "paragraphs": [
+   [
+    "center_bold",
+    "IN THE HIGH COURT FOR THE STATE OF TELANGANA AT HYDERABAD"
+   ],
+   [
+    "center",
+    "CRIMINAL PETITION No. [      ] of {YEAR}"
+   ],
+   [
+    "left",
+    "Between:"
+   ],
+   [
+    "left",
+    "A. Testperson, S/o C. Testperson, aged 34 years, R/o Placeholder Street, Sample Mandal, Sample District, Telangana 500000."
+   ],
+   [
+    "left",
+    "B. Testperson, S/o C. Testperson, aged 31 years, Occ: Driver, R/o Placeholder Street, Sample Mandal, Sample District, Telangana 500000."
+   ],
+   [
+    "right",
+    "... Petitioners/Accused Nos. 1 and 2"
+   ],
+   [
+    "center",
+    "And"
+   ],
+   [
+    "left",
+    "The State of Telangana, represented by its Public Prosecutor, High Court for the State of Telangana at Hyderabad, through the Station House Officer, Synthetic Nagar Police Station, Sample District."
+   ],
+   [
+    "right",
+    "... Respondent/Complainant"
+   ],
+   [
+    "center_bold",
+    "CRIMINAL PETITION FILED UNDER SECTION 483 OF THE BHARATIYA NAGARIK SURAKSHA SANHITA, 2023 ON BEHALF OF THE PETITIONERS/ACCUSED NOS. 1 AND 2 SEEKING REGULAR BAIL"
+   ],
+   [
+    "body",
+    "In Crime No. 0123/2024 of Synthetic Nagar Police Station, registered for the offences punishable under Sections 318(4), 316(2), r/w 3(5) BNS."
+   ],
+   [
+    "body",
+    "The petitioners above named respectfully submit as follows:"
+   ],
+   [
+    "body",
+    "1. It is alleged that on 15.06.2024 the accused visited the shop of the de facto complainant and took an advance of Rs. 2,00,000/- for goods [details]."
+   ],
+   [
+    "body",
+    "2. The dispute is commercial in nature."
+   ],
+   [
+    "body",
+    "3. Bail is the rule and jail the exception."
+   ],
+   [
+    "body",
+    "4. Invented ground."
+   ],
+   [
+    "body",
+    "5. The petitioners were arrested in this crime on [date of arrest] and are in judicial custody since then."
+   ],
+   [
+    "body",
+    "6. The petitioners are ready to abide by any conditions this Hon'ble Court may impose, and undertake to cooperate with the investigation and not to tamper with evidence or influence witnesses."
+   ],
+   [
+    "body",
+    "7. The petitioners have not filed any other bail petition in respect of this crime before this Hon'ble Court or any other court."
+   ],
+   [
+    "body",
+    "It is therefore prayed that this Hon'ble Court may be pleased to enlarge the petitioners on bail in Crime No. 0123/2024 of Synthetic Nagar Police Station, on such terms and conditions as this Hon'ble Court may deem fit and proper, and pass such other order or orders as this Hon'ble Court deems fit in the circumstances of the case, in the interest of justice."
+   ],
+   [
+    "left",
+    "Place: Hyderabad"
+   ],
+   [
+    "left",
+    "Date: [      ]"
+   ],
+   [
+    "right",
+    "Counsel for the Petitioners"
+   ]
+  ]
+ },
+ "high_court|not_arrested|1": {
+  "template": "high-court@1",
+  "paragraphs": [
+   [
+    "center_bold",
+    "IN THE HIGH COURT FOR THE STATE OF TELANGANA AT HYDERABAD"
+   ],
+   [
+    "center",
+    "CRIMINAL PETITION No. [      ] of {YEAR}"
+   ],
+   [
+    "left",
+    "Between:"
+   ],
+   [
+    "left",
+    "A. Testperson, S/o C. Testperson, aged 34 years, R/o Placeholder Street, Sample Mandal, Sample District, Telangana 500000."
+   ],
+   [
+    "right",
+    "... Petitioner/Accused No. 1"
+   ],
+   [
+    "center",
+    "And"
+   ],
+   [
+    "left",
+    "The State of Telangana, represented by its Public Prosecutor, High Court for the State of Telangana at Hyderabad, through the Station House Officer, Synthetic Nagar Police Station, Sample District."
+   ],
+   [
+    "right",
+    "... Respondent/Complainant"
+   ],
+   [
+    "center_bold",
+    "CRIMINAL PETITION FILED UNDER SECTION 482 OF THE BHARATIYA NAGARIK SURAKSHA SANHITA, 2023 ON BEHALF OF THE PETITIONER/ACCUSED NO. 1 SEEKING ANTICIPATORY BAIL"
+   ],
+   [
+    "body",
+    "In Crime No. 0123/2024 of Synthetic Nagar Police Station, registered for the offences punishable under Sections 318(4), 316(2), r/w 3(5) BNS."
+   ],
+   [
+    "body",
+    "The petitioner above named respectfully submits as follows:"
+   ],
+   [
+    "body",
+    "1. It is alleged that on 15.06.2024 the accused visited the shop of the de facto complainant and took an advance of Rs. 2,00,000/- for goods [details]."
+   ],
+   [
+    "body",
+    "2. The dispute is commercial in nature."
+   ],
+   [
+    "body",
+    "3. Bail is the rule and jail the exception."
+   ],
+   [
+    "body",
+    "4. Invented ground."
+   ],
+   [
+    "body",
+    "5. The petitioner apprehends arrest in this crime at the hands of the respondent police."
+   ],
+   [
+    "body",
+    "6. The petitioner is ready to abide by any conditions this Hon'ble Court may impose, and undertakes to cooperate with the investigation and not to tamper with evidence or influence witnesses."
+   ],
+   [
+    "body",
+    "7. The petitioner has not filed any other bail petition in respect of this crime before this Hon'ble Court or any other court."
+   ],
+   [
+    "body",
+    "It is therefore prayed that this Hon'ble Court may be pleased to direct the Station House Officer, Synthetic Nagar Police Station, to release the petitioner on bail in the event of arrest in Crime No. 0123/2024 of Synthetic Nagar Police Station, on such terms and conditions as this Hon'ble Court may deem fit and proper, and pass such other order or orders as this Hon'ble Court deems fit in the circumstances of the case, in the interest of justice."
+   ],
+   [
+    "left",
+    "Place: Hyderabad"
+   ],
+   [
+    "left",
+    "Date: [      ]"
+   ],
+   [
+    "right",
+    "Counsel for the Petitioner"
+   ]
+  ]
+ },
+ "high_court|not_arrested|2": {
+  "template": "high-court@1",
+  "paragraphs": [
+   [
+    "center_bold",
+    "IN THE HIGH COURT FOR THE STATE OF TELANGANA AT HYDERABAD"
+   ],
+   [
+    "center",
+    "CRIMINAL PETITION No. [      ] of {YEAR}"
+   ],
+   [
+    "left",
+    "Between:"
+   ],
+   [
+    "left",
+    "A. Testperson, S/o C. Testperson, aged 34 years, R/o Placeholder Street, Sample Mandal, Sample District, Telangana 500000."
+   ],
+   [
+    "left",
+    "B. Testperson, S/o C. Testperson, aged 31 years, Occ: Driver, R/o Placeholder Street, Sample Mandal, Sample District, Telangana 500000."
+   ],
+   [
+    "right",
+    "... Petitioners/Accused Nos. 1 and 2"
+   ],
+   [
+    "center",
+    "And"
+   ],
+   [
+    "left",
+    "The State of Telangana, represented by its Public Prosecutor, High Court for the State of Telangana at Hyderabad, through the Station House Officer, Synthetic Nagar Police Station, Sample District."
+   ],
+   [
+    "right",
+    "... Respondent/Complainant"
+   ],
+   [
+    "center_bold",
+    "CRIMINAL PETITION FILED UNDER SECTION 482 OF THE BHARATIYA NAGARIK SURAKSHA SANHITA, 2023 ON BEHALF OF THE PETITIONERS/ACCUSED NOS. 1 AND 2 SEEKING ANTICIPATORY BAIL"
+   ],
+   [
+    "body",
+    "In Crime No. 0123/2024 of Synthetic Nagar Police Station, registered for the offences punishable under Sections 318(4), 316(2), r/w 3(5) BNS."
+   ],
+   [
+    "body",
+    "The petitioners above named respectfully submit as follows:"
+   ],
+   [
+    "body",
+    "1. It is alleged that on 15.06.2024 the accused visited the shop of the de facto complainant and took an advance of Rs. 2,00,000/- for goods [details]."
+   ],
+   [
+    "body",
+    "2. The dispute is commercial in nature."
+   ],
+   [
+    "body",
+    "3. Bail is the rule and jail the exception."
+   ],
+   [
+    "body",
+    "4. Invented ground."
+   ],
+   [
+    "body",
+    "5. The petitioners apprehend arrest in this crime at the hands of the respondent police."
+   ],
+   [
+    "body",
+    "6. The petitioners are ready to abide by any conditions this Hon'ble Court may impose, and undertake to cooperate with the investigation and not to tamper with evidence or influence witnesses."
+   ],
+   [
+    "body",
+    "7. The petitioners have not filed any other bail petition in respect of this crime before this Hon'ble Court or any other court."
+   ],
+   [
+    "body",
+    "It is therefore prayed that this Hon'ble Court may be pleased to direct the Station House Officer, Synthetic Nagar Police Station, to release the petitioners on bail in the event of arrest in Crime No. 0123/2024 of Synthetic Nagar Police Station, on such terms and conditions as this Hon'ble Court may deem fit and proper, and pass such other order or orders as this Hon'ble Court deems fit in the circumstances of the case, in the interest of justice."
+   ],
+   [
+    "left",
+    "Place: Hyderabad"
+   ],
+   [
+    "left",
+    "Date: [      ]"
+   ],
+   [
+    "right",
+    "Counsel for the Petitioners"
+   ]
+  ]
+ },
+ "high_court|order": {
+  "template": "high-court@1",
+  "paragraphs": [
+   [
+    "center_bold",
+    "IN THE HIGH COURT FOR THE STATE OF TELANGANA AT HYDERABAD"
+   ],
+   [
+    "center",
+    "CRIMINAL PETITION No. [      ] of {YEAR}"
+   ],
+   [
+    "left",
+    "Between:"
+   ],
+   [
+    "left",
+    "A. Testperson, S/o C. Testperson, aged 34 years, R/o Placeholder Street, Sample Mandal, Sample District, Telangana 500000."
+   ],
+   [
+    "right",
+    "... Petitioner/Accused No. 1"
+   ],
+   [
+    "center",
+    "And"
+   ],
+   [
+    "left",
+    "The State of Telangana, represented by its Public Prosecutor, High Court for the State of Telangana at Hyderabad, through the Station House Officer, Synthetic Nagar Police Station, Sample District."
+   ],
+   [
+    "right",
+    "... Respondent/Complainant"
+   ],
+   [
+    "center_bold",
+    "CRIMINAL PETITION FILED UNDER SECTION 483 OF THE BHARATIYA NAGARIK SURAKSHA SANHITA, 2023 ON BEHALF OF THE PETITIONER/ACCUSED NO. 1 SEEKING REGULAR BAIL"
+   ],
+   [
+    "body",
+    "In Crime No. 0123/2024 of Synthetic Nagar Police Station, registered for the offences punishable under Sections 318(4), 316(2), r/w 3(5) BNS."
+   ],
+   [
+    "body",
+    "The petitioner above named respectfully submits as follows:"
+   ],
+   [
+    "body",
+    "1. It is alleged that on 15.06.2024 the accused visited the shop of the de facto complainant and took an advance of Rs. 2,00,000/- for goods [details]."
+   ],
+   [
+    "body",
+    "2. The dispute is commercial in nature."
+   ],
+   [
+    "body",
+    "3. Bail is the rule and jail the exception."
+   ],
+   [
+    "body",
+    "4. Invented ground."
+   ],
+   [
+    "body",
+    "5. The petitioner was arrested in this crime on [date of arrest] and is in judicial custody since then."
+   ],
+   [
+    "body",
+    "6. The petitioner is ready to abide by any conditions this Hon'ble Court may impose, and undertakes to cooperate with the investigation and not to tamper with evidence or influence witnesses."
+   ],
+   [
+    "body",
+    "7. The petitioner had earlier filed Crl.M.P. No. 456 of 2024 before the Principal District and Sessions Judge, Sample District, which was dismissed by order dated 20.08.2024. A copy of that order is filed with this petition. No other bail petition is pending in respect of this crime."
+   ],
+   [
+    "body",
+    "It is therefore prayed that this Hon'ble Court may be pleased to enlarge the petitioner on bail in Crime No. 0123/2024 of Synthetic Nagar Police Station, on such terms and conditions as this Hon'ble Court may deem fit and proper, and pass such other order or orders as this Hon'ble Court deems fit in the circumstances of the case, in the interest of justice."
+   ],
+   [
+    "left",
+    "Place: Hyderabad"
+   ],
+   [
+    "left",
+    "Date: [      ]"
+   ],
+   [
+    "right",
+    "Counsel for the Petitioner"
+   ]
+  ]
+ }
+}

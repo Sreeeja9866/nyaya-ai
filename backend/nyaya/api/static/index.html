@@ -268,6 +268,7 @@
           <span>No rape, sexual-assault or POCSO FIRs.</span>
           <span>Files are read in memory and not saved.</span>
           <a href="/privacy">Privacy</a>
+          <a href="/templates">Petition templates</a>
           <a href="/classic">Detailed view</a>
         </div>
       </div>
@@ -868,6 +869,7 @@ async function runDraft() {
                 (analysis ? "" : " I could not finish reading the case first, so the grounds rest on the FIR alone.")));
   if (order && order.result === "rejected" && order.reasons.some((r) => r.evidence.found))
     b.append(para("The grounds answer each reason the earlier order gave. Where nothing in the papers answers one, I left a blank for what has changed."));
+  if (d.template_title) b.append(templateLine(d));
   b.append(checksList(d, d.paragraphs));
   b.append(para(`The draft is ${narrow() ? "below" : "on the right"}. Click anywhere in it to edit, or ask me for changes here.`));
   if (analysis) b.append(readingDetails(analysis));
@@ -1087,9 +1089,16 @@ function sourcesDetails(d) {
   box.append(d.ground_sources.length ? ul : el("div", "small", extraDocs.length ? "No ground quotes the FIR or your papers." : "No ground quotes the FIR."));
   return box;
 }
+function templateLine(d) {
+  const t = el("div", "small", `Built on the standard template: ${d.template_title}. `);
+  const a = el("a", "", "See the template"); a.href = "/templates"; a.target = "_blank";
+  t.append(a);
+  return t;
+}
 function filingDetails(d) {
   const box = el("details", "more");
   box.append(el("summary", "", "Before filing"));
+  if (d.template_title) box.append(templateLine(d));
   const ul = el("ul", "checklist");
   d.checklist.forEach((t) => { const li = el("li"), c = el("input"); c.type = "checkbox"; li.append(c, el("span", "", t)); ul.append(li); });
   box.append(ul);
@@ -1213,6 +1222,19 @@ async function addDocuments(text) {
       runCheck();
     };
     last.append(go);
+  }
+  if (newOrder && order && cur >= 0 && factsCard && facts && facts.mode !== "check") {
+    // The earlier-applications paragraph is template text: a new version from the template
+    // discloses the order and answers its reasons, which a chat edit cannot do.
+    const redo = el("button", "btn", "Write a new version with this order"); redo.type = "button";
+    redo.onclick = () => {
+      if (busy) return;
+      redo.remove();
+      facts = { ...facts, earlier: "yes", earlierDetails: orderLine(order) };
+      factsCard.apply(facts); factsCard.lock(true);
+      runDraft();
+    };
+    last.append(redo);
   }
   if (text && cur >= 0) { send(text); return; }
   if (cur >= 0) {

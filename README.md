@@ -154,7 +154,13 @@ This is a real project under active development, not a finished product.
   - An earlier bail order is read for its reasons, each checked against the order, and the new petition answers each one.
   - High Court petitions, pre-selected when the Sessions Court has refused bail.
   - Documents can be added later from the chat box (for example a note of grounds), and every later change can use them. A ground taken from one quotes it, and the quote is checked and linked to its page.
-- 321 unit tests (the AI is replaced by a fake in tests; no test calls the network)
+- Standard petition templates for the District and Sessions Court and for the High Court ([ADR 0007](docs/adr/0007-standard-templates.md)):
+  - The formal text of every petition comes, word for word, from one fixed template file per court. The AI writes only the facts and grounds.
+  - Each file is pinned by its fingerprint, so an edited template is refused. A change means a new version.
+  - Every draft records the version it was built on.
+  - In chat, the AI can only fill blanks in template paragraphs.
+  - The templates can be read, and downloaded in Word, at `/templates`.
+- 370 unit tests (the AI is replaced by a fake in tests; no test calls the network)
 
 **Designed, ticketed, not yet built:** filling missing facts inside the facts card, state Acts (such as the Telangana depositors Act), a checked list of judgments, workflow graph, React frontend.
 

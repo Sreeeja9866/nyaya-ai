@@ -1,0 +1,3 @@
+backend/nyaya/drafting/templates/*.txt text eol=lf
+backend/nyaya/drafting/templates/index.json text eol=lf
+backend/tests/golden/*.json text eol=lf
