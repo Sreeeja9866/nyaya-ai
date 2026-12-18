@@ -174,7 +174,7 @@ Roadmap and tickets: [project board](https://github.com/users/Sreeeja9866/projec
 
 ## Tech stack
 
-**Running now:** Python 3.12, FastAPI, Pydantic v2, the Anthropic SDK (Claude Opus 5.5 with structured outputs), pypdf and pdfplumber, python-docx, SQLite FTS5 for the statute text, AES-256-GCM with Google Cloud Storage for My cases, a single-file HTML and JavaScript page, pytest and ruff. Hosted on Google Cloud Run in Mumbai, with Secret Manager and Cloud Logging; CI on GitHub Actions. How it all fits together: [architecture](docs/architecture.md).
+**Running now:** Python 3.12, FastAPI, Pydantic v2, the Anthropic SDK (Claude Opus 5.5 with structured outputs), pypdf and pdfplumber, python-docx, SQLite FTS5 for the statute text, AES-256-GCM with Google Cloud Storage for My cases, a single-file HTML and JavaScript page, pytest and ruff. Hosted on Google Cloud Run in Mumbai, with Secret Manager and Cloud Logging; CI on GitHub Actions. How it all fits together: [architecture](docs/ARCHITECTURE.md).
 
 **Planned, not built:** a workflow graph (LangGraph), Postgres with pgvector, a React frontend, tracing (Langfuse).
 
