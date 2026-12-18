@@ -76,7 +76,7 @@ Full design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 ## Interesting engineering decisions
 
 - **Two legal regimes, not one.** The original design picked the old or new law from the offence date alone. After review with a practising advocate, the procedural code (CrPC vs BNSS, which holds the bail sections) follows the FIR registration date, so an older FIR keeps CrPC even when bail is heard later. Where the offence predates 1 July 2024 but the FIR does not, the resolver asks the lawyer, pre-selecting BNS only when the FIR itself cites BNS offences. An offence that continues across the cut-over follows the FIR date. Sections written under the other code are converted and each conversion is confirmed: [ADR 0001](docs/adr/0001-regime-split.md), [advocate review](docs/advocate-review-2026-12.md).
-- **Erase after download.** Case data (FIR, facts, drafts) is deleted once the lawyer downloads the petition; only content-free metrics remain: [ADR 0004](docs/adr/0004-erase-after-download.md).
+- **Erase after download, unless the lawyer opts in.** By default, case data (FIR, facts, drafts) is deleted once the lawyer downloads the petition; only content-free metrics remain: [ADR 0004](docs/adr/0004-erase-after-download.md). A lawyer can choose to keep cases in "My cases", encrypted in Mumbai for 30 days: [ADR 0008](docs/adr/0008-my-cases-cloud-storage.md).
 - **Unknown beats a plausible guess.** The data model makes it impossible to represent a fact with no source and no `unknown` flag. A value must cite its page and quote, or be explicitly unknown ([casefacts.py](backend/nyaya/models/casefacts.py)).
 - **Chat interface, fixed workflow.** Typing "just draft it" cannot skip fact confirmation, and a follow-up edit cannot skip citation verification. The workflow rules live in the backend, not in the UI.
 - **Metrics tied to failure modes.** Targets include field-level extraction F1 of at least 0.90, Recall@5 of at least 0.95 on gold sections, at most 2% unsupported claims, and zero fabricated citations reaching the lawyer unflagged.
@@ -160,7 +160,11 @@ This is a real project under active development, not a finished product.
   - Every draft records the version it was built on.
   - In chat, the AI can only fill blanks in template paragraphs.
   - The templates can be read, and downloaded in Word, at `/templates`.
-- 370 unit tests (the AI is replaced by a fake in tests; no test calls the network)
+- My cases, if the lawyer opts in ([ADR 0008](docs/adr/0008-my-cases-cloud-storage.md)):
+  - Each case, with every version and paper, is encrypted (AES-256-GCM) in the app and kept in a Google Cloud Storage bucket in Mumbai.
+  - The lawyer can reopen it on any device with their invite code. No other lawyer can see it.
+  - Cases are kept for 30 days after the last save and can be deleted at any time.
+- 380 unit tests (the AI is replaced by a fake in tests; no test calls the network)
 
 **Designed, ticketed, not yet built:** filling missing facts inside the facts card, state Acts (such as the Telangana depositors Act), a checked list of judgments, workflow graph, React frontend.
 

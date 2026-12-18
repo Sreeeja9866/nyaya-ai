@@ -40,6 +40,7 @@ from nyaya.ingestion.pdf import DEFAULT_LIMITS, DocKind, IngestError, RawDocumen
 from nyaya.law.resolver import Regime, normalise_sections, resolve
 from nyaya.llm import LLM, ClaudeLLM, LLMError, LLMNotConfigured, LLMRefused, ai_configured
 from nyaya.llm.provider import MODEL, SETUP_HELP
+from nyaya.storage.cases import CaseMeta, CasesError, CaseStore
 
 app = FastAPI(title="Nyaya AI", version="0.2.0", docs_url=None, redoc_url=None)
 
@@ -191,6 +192,75 @@ def sample_draft() -> Response:
         media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         headers={"Content-Disposition": 'attachment; filename="synthetic-draft.docx"'},
     )
+
+
+# ---------------------------------------------------------------- My cases (ADR 0008)
+
+CASES = CaseStore.from_env()
+
+
+def get_cases() -> CaseStore | None:
+    return CASES
+
+
+Cases = Annotated[CaseStore | None, Depends(get_cases)]
+
+
+def _cases_on(store: CaseStore | None) -> CaseStore:
+    if store is None:
+        raise HTTPException(404, {"code": "cases_off", "message": "Saved cases are not turned "
+                                                                  "on for this service."})
+    return store
+
+
+def _cases_call(fn):
+    try:
+        return fn()
+    except CasesError as e:
+        raise HTTPException(e.status, {"code": e.code, "message": e.message}) from e
+
+
+class SaveCase(BaseModel):
+    title: str = Field(max_length=200)
+    petition_type: str | None = Field(default=None, max_length=20)
+    court: str | None = Field(default=None, max_length=20)
+    versions: int = Field(default=0, ge=0, le=500)
+    state: dict  # what the page needs to reopen the case; the server does not read it
+
+
+@app.get("/api/cases/config")
+def cases_config(store: Cases) -> dict:
+    return {"enabled": store is not None, "days": store.days if store else None}
+
+
+@app.get("/api/cases", response_model=list[CaseMeta])
+def list_cases(store: Cases, who: Tester) -> list[CaseMeta]:
+    return _cases_call(lambda: _cases_on(store).list(who))
+
+
+@app.put("/api/cases/{case_id}", response_model=CaseMeta)
+def save_case(case_id: str, req: SaveCase, store: Cases, who: Tester) -> CaseMeta:
+    meta = _cases_call(lambda: _cases_on(store).save(
+        who, case_id, req.title, req.state, petition_type=req.petition_type, court=req.court,
+        versions=req.versions))
+    record("case_saved", who, versions=req.versions)
+    return meta
+
+
+@app.get("/api/cases/{case_id}")
+def open_case(case_id: str, store: Cases, who: Tester) -> dict:
+    found = _cases_call(lambda: _cases_on(store).load(who, case_id))
+    if found is None:
+        raise HTTPException(404, {"code": "no_case", "message": "This case is no longer saved."})
+    record("case_opened", who)
+    return {"meta": found[0].model_dump(mode="json"), "state": found[1]}
+
+
+@app.delete("/api/cases/{case_id}")
+def delete_case(case_id: str, store: Cases, who: Tester) -> dict:
+    _cases_call(lambda: _cases_on(store).delete(who, case_id))
+    record("case_deleted", who)
+    return {"ok": True}
 
 
 @app.get("/api/templates")

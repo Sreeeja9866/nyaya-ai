@@ -27,13 +27,27 @@
   <h2>Where your FIR goes</h2>
   <ul>
     <li><strong>Our server</strong> reads the PDF in memory to answer your request, then drops it.
-      FIRs, extracted facts and drafts are not saved on our server or in any database.</li>
+      FIRs, extracted facts and drafts are not saved on our server or in any database, unless you
+      turn on <em>My cases</em> (below).</li>
     <li><strong>Anthropic's Claude API</strong> receives the FIR text when you run the AI analysis or the draft.
       Under Anthropic's commercial terms, API data is not used to train its models by default.
       The period for which Anthropic keeps API requests for this pilot account is being confirmed
       and will be written here before the pilot starts.</li>
     <li><strong>Your own browser</strong> keeps your draft and your edits so a refresh does not lose them.
       That copy is erased when you download the Word file, and after 7 days in any case.</li>
+  </ul>
+
+  <h2 id="my-cases">If you turn on My cases</h2>
+  <p>My cases is off until you turn it on yourself (the <em>My cases</em> button, top right). When it is on:</p>
+  <ul>
+    <li>Each case you work on is saved: the FIR, the papers you added, your answers and every version of the draft.</li>
+    <li>It is encrypted by Nyaya before it is stored, in Google Cloud Storage in Mumbai, India.
+      Only someone with your invite code can open it; other testers cannot see your cases.</li>
+    <li>A case is deleted automatically 30 days after you last worked on it. You can delete any case
+      yourself at any time in My cases, and it is deleted at once.</li>
+    <li>Downloading the Word file does not delete the case. Turning My cases off stops saving
+      new changes; delete the cases you no longer need.</li>
+    <li>Keep your invite code private: anyone who has it can open your saved cases.</li>
   </ul>
 
   <h2>What we do keep</h2>

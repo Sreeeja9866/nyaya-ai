@@ -15,3 +15,8 @@ The advocate accepts cloud processing without data residency in India on the con
 
 ## Consequences
 No case history for the lawyer to reopen in v0.1. Audit log shows who did what, not what the case contained.
+
+## Amended by ADR 0008 (December 2026)
+A lawyer may now choose to keep cases in "My cases": encrypted, in Mumbai, for 30 days after the
+last save, deletable at any time. For those cases, downloading no longer erases them. With the
+option off (the default), this ADR applies unchanged.

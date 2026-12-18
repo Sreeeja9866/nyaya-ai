@@ -11,6 +11,8 @@ dependencies = [
     "fastapi>=0.111",
     "python-multipart>=0.0.9",
     "uvicorn>=0.30",
+    "cryptography>=42",
+    "google-cloud-storage>=2.16",
 ]
 
 [project.optional-dependencies]

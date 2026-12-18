@@ -23,6 +23,16 @@
   .top { flex:none; display:flex; justify-content:space-between; align-items:center; gap:12px;
          padding:12px 24px; border-bottom:1px solid #E6E3DA; }
   .brand { display:flex; align-items:baseline; gap:10px; }
+  .top-actions { display:flex; gap:8px; }
+  .cloud-opt { display:flex; gap:10px; align-items:flex-start; padding:12px 14px; background:var(--soft);
+               border-radius:10px; margin-bottom:14px; line-height:1.5; }
+  .cloud-opt input { margin-top:4px; }
+  .cases { list-style:none; margin:0; padding:0; }
+  .cases li { display:flex; gap:12px; align-items:center; padding:10px 2px; border-top:1px solid var(--line2); }
+  .cases li:first-child { border-top:none; }
+  .cases .c-main { flex:1; min-width:0; }
+  .cases .c-title { font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .cases .here { font-size:12px; font-weight:600; color:var(--ok); }
   .brand b { font-family:var(--serif); font-size:21px; font-weight:600; color:var(--accent); }
   .brand span { font-size:13px; color:var(--muted); }
   .btn { font-size:14px; border:1px solid var(--edge); background:#fff; color:var(--ink);
@@ -209,8 +219,22 @@
 <body>
 <header class="top">
   <div class="brand"><b>Nyaya AI</b><span>Bail petition assistant</span></div>
-  <button class="btn" id="newcase" hidden>New case</button>
+  <div class="top-actions">
+    <button class="btn" id="mycases" hidden>My cases</button>
+    <button class="btn" id="newcase" hidden>New case</button>
+  </div>
 </header>
+<dialog id="casesdlg" aria-labelledby="cases-title">
+  <div class="dlg-head"><strong id="cases-title">My cases</strong><button class="btn" id="cases-close">Close</button></div>
+  <div class="dlg-body">
+    <label class="check cloud-opt"><input type="checkbox" id="cloud-on">
+      <span><strong>Keep my cases in Nyaya's cloud storage</strong><br>
+      <span class="small">Each case (the FIR, your papers and every version) is encrypted and kept in Mumbai for
+        <span class="days">30</span> days after you last work on it, so you can reopen it on any device with your invite code.
+        Only you can see your cases. You can delete any case here at any time. With this off, a case stays only in this browser and is erased when you download it.</span></span></label>
+    <ul class="cases" id="case-list"></ul>
+  </div>
+</dialog>
 
 <div class="app">
   <section class="start" id="start">
@@ -221,7 +245,7 @@
         <h2>Before you start</h2>
         <ul>
           <li>Nyaya AI writes a <strong>first draft for an advocate to review</strong>. It is not legal advice; you check and are responsible for what is filed.</li>
-          <li>Your FIR is read in memory and <strong>not saved on our server</strong>. Drafting sends the FIR text to Anthropic's Claude API.</li>
+          <li>Your FIR is read in memory and <strong>not saved on our server</strong>, unless you turn on <em>My cases</em>, which keeps your cases encrypted for 30 days. Drafting sends the FIR text to Anthropic's Claude API.</li>
           <li class="bad-text"><strong>Do not upload rape, sexual-assault or POCSO FIRs.</strong> The law protects the victim's identity in these cases.</li>
         </ul>
         <div class="small"><a href="/privacy" target="_blank">Read the full privacy notice</a></div>
@@ -266,7 +290,7 @@
         </div>
         <div class="below">
           <span>No rape, sexual-assault or POCSO FIRs.</span>
-          <span>Files are read in memory and not saved.</span>
+          <span>Files are read in memory and not saved, unless you turn on My cases.</span>
           <a href="/privacy">Privacy</a>
           <a href="/templates">Petition templates</a>
           <a href="/classic">Detailed view</a>
@@ -360,6 +384,8 @@ $("enter").addEventListener("click", async () => {
   localStorage.setItem(AGREE_KEY, new Date().toISOString());
   $("code-err").textContent = "";
   $("welcome").hidden = true; $("starter").hidden = false;
+  $("mycases").hidden = !casesOn;
+  if (params.has("case") && casesOn) openCase(params.get("case"));
 });
 const accessReady = api("/api/access").then((r) => r.json()).then((s) => {
   codeRequired = s.required;
@@ -801,8 +827,9 @@ function factsMessage(b) {
     check();
   } };
 
-  const saved = loadSaved();
-  if (saved) offerSaved(b, saved);
+  const saved = restoring ? null : loadSaved();
+  if (restoring) { /* opened from My cases: the saved answers are applied by openCase */ }
+  else if (saved) offerSaved(b, saved);
   else if (params.has("draft") && isDemo()) {  // dev convenience on the made-up FIR only
     factsCard.apply({ clients: [f.accused[0].serial || 1], custody: ans.custody || "in_custody", earlier: "none",
                       offences: ans.offences });
@@ -1045,7 +1072,7 @@ function status(note) {
   s.replaceChildren();
   if (n) s.append(el("span", "blanks", `${n} blank${n > 1 ? "s" : ""} to fill`), document.createTextNode(" · "));
   else s.append(document.createTextNode("No blanks left · "));
-  s.append(document.createTextNode(note || "Saved in this browser until you download it."));
+  s.append(document.createTextNode(note || cloudStatus() || "Saved in this browser until you download it."));
 }
 $("vprev").onclick = () => { if (cur > 0) { cur--; renderPanel(); } };
 $("vnext").onclick = () => { if (cur < versions.length - 1) { cur++; renderPanel(); } };
@@ -1128,9 +1155,12 @@ $("download").onclick = async () => {
     a.download = name; document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     clearTimeout(saveTimer); eraseSaved();
-    status("Downloaded. The copy saved in this browser was erased.");
+    const kept = cloudWanted() && !caseStopped && await cloudSave();
+    const msg = kept ? `Downloaded ${name}. The case stays in My cases until ${dayFmt(cloudSaved.expires)}; you can delete it there at any time.`
+                     : `Downloaded ${name}. The copy saved in this browser was erased.`;
+    status(kept ? "Downloaded. Kept in My cases." : "Downloaded. The copy saved in this browser was erased.");
     const b = aiMsg();
-    b.append(para(`Downloaded ${name}. The copy saved in this browser was erased.`));
+    b.append(para(msg));
     feedback(b, v);
   } catch (e) {
     const b = aiMsg(); b.append(el("div", "err", "I could not make the Word file. Please try again."));
@@ -1340,6 +1370,7 @@ function save() {
     try { localStorage.setItem(saveKey(), JSON.stringify({ ...state, extra: [] })); }
     catch (e2) { /* storage full or off: the page still works, it just won't survive a refresh */ }
   }
+  scheduleCloud();
 }
 function loadSaved() { try { return JSON.parse(localStorage.getItem(saveKey())); } catch (e) { return null; } }
 function eraseSaved() { localStorage.removeItem(saveKey()); }
@@ -1366,6 +1397,139 @@ function offerSaved(b, saved, onFresh) {
   fresh.onclick = () => { eraseSaved(); bar.remove(); if (onFresh) onFresh(); };
 }
 
+/* ---------- My cases (ADR 0008): opt-in per lawyer, encrypted on the server, kept 30 days ---------- */
+const CLOUD_KEY = "nyaya.cloud";
+let casesOn = false, caseDays = 30, caseId = null, caseStopped = false;
+let cloudTimer = null, cloudSaved = null, cloudError = null, restoring = false;
+const cloudWanted = () => casesOn && localStorage.getItem(CLOUD_KEY) === "yes";
+const dayFmt = (d) => new Date(d).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" });
+const whenFmt = (d) => new Date(d).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+const casesReady = api("/api/cases/config").then((r) => r.json()).then((c) => {
+  casesOn = !!c.enabled; caseDays = c.days || 30;
+  document.querySelectorAll("#casesdlg .days").forEach((x) => { x.textContent = caseDays; });
+  return casesOn;
+}).catch(() => false);
+Promise.all([accessReady, casesReady]).then(([ok, on]) => { $("mycases").hidden = !(ok && on); });
+
+function newCaseId() {
+  return crypto.randomUUID ? crypto.randomUUID() : (Date.now().toString(36) + Math.random().toString(36).slice(2, 12));
+}
+function caseTitle() {
+  const f = current && current.fir;
+  if (f && f.fir_number) return `FIR ${f.fir_number.value}${f.police_station ? `, ${f.police_station.value} PS` : ""}`;
+  if (current) return current.document.name;
+  return ownDraft ? `${ownDraft.name} (your draft)` : "Untitled case";
+}
+function scheduleCloud() {
+  if (!cloudWanted() || cur < 0 || caseStopped) return;
+  clearTimeout(cloudTimer); cloudTimer = setTimeout(cloudSave, 1500);
+}
+async function cloudSave() {
+  clearTimeout(cloudTimer);
+  if (!cloudWanted() || cur < 0 || caseStopped) return false;
+  caseId = caseId || newCaseId();
+  const d = versions[cur].d;
+  const body = { title: caseTitle(), petition_type: d.petition_type, court: (facts && facts.court) || null,
+                 versions: versions.length,
+                 state: { v: 1, current, versions, cur, facts, revisions, order, orders, extra: extraDocs, ownDraft, notesText } };
+  try {
+    const r = await api(`/api/cases/${caseId}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error((data.detail && data.detail.message) || "the server did not save it");
+    cloudSaved = data; cloudError = null;
+  } catch (e) { cloudError = e.message === "Failed to fetch" ? "no connection" : e.message; }
+  if (cur >= 0) status();
+  return !cloudError;
+}
+function cloudStatus() {
+  if (!cloudWanted() || caseStopped) return null;
+  if (cloudError) return `Not saved to My cases (${cloudError}). It is still saved in this browser.`;
+  if (cloudSaved) return `Saved to My cases. Kept until ${dayFmt(cloudSaved.expires)}.`;
+  return "Saving to My cases…";
+}
+
+$("mycases").addEventListener("click", () => { $("casesdlg").showModal(); paintCases(); });
+$("cases-close").addEventListener("click", () => $("casesdlg").close());
+$("cloud-on").addEventListener("change", (e) => {
+  if (e.target.checked) localStorage.setItem(CLOUD_KEY, "yes"); else localStorage.removeItem(CLOUD_KEY);
+  caseStopped = false;
+  if (cloudWanted()) cloudSave().then(paintCases); else { if (cur >= 0) status(); paintCases(); }
+});
+async function paintCases() {
+  $("cloud-on").checked = localStorage.getItem(CLOUD_KEY) === "yes";
+  const ul = $("case-list");
+  ul.replaceChildren(el("li", "small", "Loading your cases…"));
+  let list;
+  try {
+    const r = await api("/api/cases");
+    if (!r.ok) throw new Error();
+    list = await r.json();
+  } catch (e) { ul.replaceChildren(el("li", "err", "Could not load your cases. Check your connection.")); return; }
+  ul.replaceChildren();
+  if (!list.length) {
+    ul.append(el("li", "small", cloudWanted() ? "No saved cases yet. Cases you work on from now are saved here."
+                                              : "No saved cases. Turn on the option above to keep your cases here."));
+    return;
+  }
+  list.forEach((c) => {
+    const li = el("li"), main = el("div", "c-main");
+    const title = el("div", "c-title", c.title);
+    if (c.id === caseId) title.append(" ", el("span", "here", "open now"));
+    const bits = [c.petition_type && `${c.petition_type[0].toUpperCase()}${c.petition_type.slice(1)} bail`,
+                  c.court === "high_court" ? "High Court" : c.court ? "Sessions Court" : "",
+                  c.versions ? plural(c.versions, "version", "versions") : ""].filter(Boolean).join(" · ");
+    main.append(title, el("div", "small", `${bits ? bits + " · " : ""}saved ${whenFmt(c.saved)} · kept until ${dayFmt(c.expires)}`));
+    const open = el("button", "btn", "Open"), del = el("button", "link", "Delete");
+    open.type = del.type = "button";
+    open.disabled = c.id === caseId;
+    open.onclick = () => { location.href = `/?case=${encodeURIComponent(c.id)}`; };
+    del.onclick = async () => {
+      if (!confirm(`Delete "${c.title}" from My cases? This cannot be undone.`)) return;
+      del.disabled = true;
+      const r = await api(`/api/cases/${encodeURIComponent(c.id)}`, { method: "DELETE" }).catch(() => null);
+      if (!r || !r.ok) { del.disabled = false; alert("Could not delete it. Please try again."); return; }
+      if (c.id === caseId) { caseStopped = true; cloudSaved = null; if (cur >= 0) status("Deleted from My cases. Still in this browser until you download it."); }
+      paintCases();
+    };
+    li.append(main, open, del); ul.append(li);
+  });
+}
+
+async function openCase(id) {
+  $("start").hidden = true; $("conv").hidden = false; $("newcase").hidden = false;
+  const b = aiMsg(); b.append(waitLine("Opening your case…"));
+  let found;
+  try {
+    const r = await api(`/api/cases/${encodeURIComponent(id)}`);
+    found = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error((found.detail && found.detail.message) || "Could not open the case.");
+  } catch (e) {
+    b.replaceChildren(el("div", "err", e.message === "Failed to fetch" ? "Could not reach Nyaya. Check your connection." : e.message));
+    newCaseButton(b); return;
+  }
+  const s = found.state, meta = found.meta;
+  // Opening a saved case means using My cases on this device too, so later edits are saved back to it.
+  caseId = id; cloudSaved = meta; localStorage.setItem(CLOUD_KEY, "yes");
+  current = s.current || null; versions = s.versions || []; cur = Math.min(s.cur ?? versions.length - 1, versions.length - 1);
+  facts = s.facts || null; revisions = s.revisions || 0; order = s.order || null; orders = s.orders || [];
+  extraDocs = s.extra || []; ownDraft = s.ownDraft || null; notesText = s.notesText || "";
+  b.remove();
+  if (current && current.fir) {
+    restoring = true;
+    factsMessage(aiMsg());
+    restoring = false;
+    if (factsCard && facts) { factsCard.apply(facts); factsCard.lock(true); }
+  }
+  if (cur < 0) { const m = aiMsg(); m.append(para("This case has no draft yet.")); newCaseButton(m); return; }
+  renderPanel();
+  const m = aiMsg();
+  const papers = extraDocs.length ? ` I also have the ${plural(extraDocs.length, "paper", "papers")} you added.` : "";
+  m.append(para(`Here is ${meta.title}, saved ${whenFmt(meta.saved)}${versions.length > 1 ? `, version ${cur + 1} of ${versions.length}` : ""}, with your edits.${papers} Ask me for any changes.`));
+  m.append(chips(versions[cur].d.follow_ups));
+  paintComposer(); scrollDown();
+}
+
+if (params.has("case")) Promise.all([accessReady, casesReady]).then(([ok, on]) => ok && on && openCase(params.get("case")));
 if (params.has("demo")) accessReady.then((ok) => ok && tryDemo());
 </script>
 </body>
