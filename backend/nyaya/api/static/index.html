@@ -393,6 +393,12 @@ const accessReady = api("/api/access").then((r) => r.json()).then((s) => {
   return true;
 }).catch(() => true);
 
+// On a server-side failure, show the request id, so a lawyer's report can be found in the logs.
+function reference(res) {
+  const id = res.headers.get("X-Request-ID");
+  return res.status >= 500 && id ? ` (Reference: ${id})` : "";
+}
+
 async function postJson(url, body) {
   let res;
   try {
@@ -400,7 +406,7 @@ async function postJson(url, body) {
   } catch (e) { throw new Error("Could not reach Nyaya. Check your connection and try again."); }
   if (res.status === 401) throw new Error("Your invite code is needed again. Start a new case to enter it.");
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error((data.detail && data.detail.message) || "Something went wrong. Please try again.");
+  if (!res.ok) throw new Error(((data.detail && data.detail.message) || "Something went wrong. Please try again.") + reference(res));
   return data;
 }
 
@@ -560,7 +566,7 @@ async function ingestFile(file, kind) {
   catch (e) { throw new Error("Could not reach Nyaya. Check your connection."); }
   if (res.status === 401) throw new Error("Your invite code is needed. Start a new case to enter it.");
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error((data.detail && data.detail.message) || "I could not read this file.");
+  if (!res.ok) throw new Error(((data.detail && data.detail.message) || "I could not read this file.") + reference(res));
   return data;
 }
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;

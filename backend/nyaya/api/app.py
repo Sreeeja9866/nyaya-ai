@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import html
 import re
+import secrets
 import time
 from importlib.resources import files
 from typing import Annotated, Literal
@@ -19,7 +20,7 @@ from pydantic import BaseModel, Field
 from nyaya.analysis.case import CaseAnalysisResult, analyse_case
 from nyaya.analysis.order import OrderSummary, read_order
 from nyaya.api.access import Access, ai_call, get_access, tester
-from nyaya.api.feedback import Feedback, record
+from nyaya.api.feedback import Feedback, record, request_id
 from nyaya.devtools.sample_documents import sample_draft_docx, sample_order_pdf
 from nyaya.devtools.sample_fir import sample_fir_pdf
 from nyaya.drafting import templates
@@ -39,7 +40,7 @@ from nyaya.ingestion.documents import classify, docx_blocks, from_text, is_docx
 from nyaya.ingestion.pdf import DEFAULT_LIMITS, DocKind, IngestError, RawDocument, ingest
 from nyaya.law.resolver import Regime, normalise_sections, resolve
 from nyaya.llm import LLM, ClaudeLLM, LLMError, LLMNotConfigured, LLMRefused, ai_configured
-from nyaya.llm.provider import MODEL, SETUP_HELP
+from nyaya.llm.provider import MODEL, SETUP_HELP, cost_usd
 from nyaya.storage.cases import CaseMeta, CasesError, CaseStore
 
 app = FastAPI(title="Nyaya AI", version="0.2.0", docs_url=None, redoc_url=None)
@@ -56,9 +57,20 @@ SECURITY_HEADERS = {
 }
 
 
+REQUEST_ID = re.compile(r"^[A-Za-z0-9-]{8,64}$")
+
+
 @app.middleware("http")
 async def security_headers(request: Request, call_next):
-    response = await call_next(request)
+    # A request id ties together the log records of one request, and the page can show it
+    # when something fails. Taken from the caller only if it looks like an id.
+    rid = request.headers.get("x-request-id", "")
+    token = request_id.set(rid if REQUEST_ID.match(rid) else secrets.token_hex(8))
+    try:
+        response = await call_next(request)
+        response.headers["X-Request-ID"] = request_id.get() or ""
+    finally:
+        request_id.reset(token)
     for k, v in SECURITY_HEADERS.items():
         response.headers.setdefault(k, v)
     return response
@@ -466,7 +478,9 @@ def _tokens(llm: LLM) -> dict:
     """Token counts of the calls just made (ClaudeLLM records them; fakes do not)."""
     usage = getattr(llm, "usage", None) or []
     return {"tokens_in": sum(u["input"] for u in usage),
-            "tokens_out": sum(u["output"] for u in usage)} if usage else {}
+            "tokens_out": sum(u["output"] for u in usage),
+            "cache_read": sum(u.get("cache_read", 0) for u in usage),
+            "cost_usd": cost_usd(usage)} if usage else {}
 
 
 def _ai_errors(e: LLMError) -> HTTPException:

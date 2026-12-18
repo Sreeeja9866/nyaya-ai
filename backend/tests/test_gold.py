@@ -62,3 +62,22 @@ def test_cli_without_ai(capsys):
     assert main([]) == 0
     out = capsys.readouterr().out
     assert "form" in out and "100%" in out
+
+
+def test_summary_over_runs_finds_unstable_checks():
+    from nyaya.evals.__main__ import main, summarise
+    from nyaya.evals.score import CaseResult
+
+    def run(ok_grounds: bool, cost: float) -> list[CaseResult]:
+        r = CaseResult("FIR-001", cost_usd=cost, seconds={"analysis": 20.0, "draft": 10.0})
+        r.add("draft", "4 to 7 grounds", ok_grounds)
+        r.add("draft", "no cited judgments", True)
+        r.add("law", "procedure code", False)
+        return [r]
+
+    s = summarise([run(True, 0.10), run(False, 0.14), run(True, 0.12)])
+    assert s["stages"]["draft"] == {"passed": 5, "checks": 6, "worst_run": [1, 2]}
+    assert [u["check"] for u in s["unstable"]] == ["4 to 7 grounds"]
+    assert [u["check"] for u in s["always_failed"]] == ["procedure code"]
+    assert s["cost_per_fir"] == 0.12 and s["cost_max"] == 0.14
+    assert main(["--runs", "2"]) == 0  # the free stages, twice: all pass

@@ -12,6 +12,7 @@ import json
 import logging
 import os
 import sys
+from contextvars import ContextVar
 from datetime import UTC, datetime
 from typing import Literal
 
@@ -24,6 +25,11 @@ if not _log.handlers:
     _log.addHandler(_h)
     _log.setLevel(logging.INFO)
     _log.propagate = False
+
+
+# Set per request by the API middleware; every record carries it, so one lawyer's report
+# ("the draft at 3:40 failed") can be traced through ingest, analysis, draft and export.
+request_id: ContextVar[str | None] = ContextVar("request_id", default=None)
 
 
 class Feedback(BaseModel):
@@ -42,6 +48,8 @@ def record(event: str, tester: str, **data: object) -> dict:
     """Write one content-free record. Returns it (for tests)."""
     line = {"event": event, "tester": tester,
             "at": datetime.now(UTC).isoformat(timespec="seconds"), **data}
+    if (rid := request_id.get()) is not None:
+        line.setdefault("request_id", rid)
     text = json.dumps(line, ensure_ascii=False)
     _log.info(text)
     path = os.environ.get("NYAYA_FEEDBACK_FILE")

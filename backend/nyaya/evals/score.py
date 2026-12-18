@@ -15,9 +15,7 @@ from nyaya.evals.gold import Gold
 from nyaya.ingestion.cctns import CctnsFir, parse_cctns
 from nyaya.ingestion.pdf import RawDocument, ingest
 from nyaya.llm import LLM
-
-# Claude Opus 5.5 list prices, USD per million tokens (input, output).
-PRICE = {"claude-opus-5-5": (4.0, 20.0)}
+from nyaya.llm.provider import cost_usd
 
 
 @dataclass
@@ -167,14 +165,6 @@ def score_draft(g: Gold, doc: RawDocument, d: Draft, r: CaseResult) -> None:
 
 # ---------------------------------------------------------------- running
 
-def _cost(usage: list[dict]) -> float:
-    total = 0.0
-    for u in usage:
-        pin, pout = PRICE.get(u["model"], PRICE["claude-opus-5-5"])
-        total += u["input"] / 1e6 * pin + u["output"] / 1e6 * pout
-    return round(total, 4)
-
-
 def run_case(g: Gold, llm: LLM | None = None) -> CaseResult:
     r = CaseResult(g.id)
     doc, fir = read(g)
@@ -199,5 +189,5 @@ def run_case(g: Gold, llm: LLM | None = None) -> CaseResult:
     score_draft(g, doc, d, r)
     usage = getattr(llm, "usage", None)
     if usage is not None:
-        r.cost_usd = _cost(usage[before:])
+        r.cost_usd = cost_usd(usage[before:])
     return r

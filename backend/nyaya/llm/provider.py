@@ -21,6 +21,25 @@ from pydantic import BaseModel
 T = TypeVar("T", bound=BaseModel)
 
 MODEL = "claude-opus-5-5"
+
+# One call may take up to about a minute (analysis 20-31 s, draft 11-19 s on the gold set).
+# The timeout stops a stuck call well before Cloud Run's 300 s request limit, and the SDK
+# retries 429, 5xx and dropped connections with exponential backoff before giving up.
+TIMEOUT_S = 150.0
+MAX_RETRIES = 2
+
+# List prices, USD per million tokens (input, output, cache read).
+PRICE = {"claude-opus-5-5": (4.0, 20.0, 0.4)}
+
+
+def cost_usd(usage: list[dict]) -> float:
+    """Estimated cost of these calls at list price (no content is involved)."""
+    total = 0.0
+    for u in usage:
+        pin, pout, pcache = PRICE.get(u.get("model", MODEL), PRICE[MODEL])
+        total += (u["input"] * pin + u["output"] * pout
+                  + u.get("cache_read", 0) * pcache) / 1e6
+    return round(total, 4)
 ENV_FILE = Path(__file__).resolve().parents[2] / ".env"  # backend/.env
 
 SETUP_HELP = (
@@ -93,7 +112,8 @@ class ClaudeLLM:
     def structured(self, *, system: str, user: str, output: type[T]) -> T:
         _load_env_file()
         try:
-            client = self._client or anthropic.Anthropic()
+            client = self._client or anthropic.Anthropic(timeout=TIMEOUT_S,
+                                                         max_retries=MAX_RETRIES)
             response = client.beta.messages.parse(
                 model=MODEL,
                 max_tokens=16000,
@@ -114,6 +134,8 @@ class ClaudeLLM:
             raise LLMError("The API key does not have access to this model.") from e
         except anthropic.RateLimitError as e:
             raise LLMError("The AI service is busy. Please try again in a minute.") from e
+        except anthropic.APITimeoutError as e:  # a subclass of APIConnectionError: first
+            raise LLMError("The AI took too long to answer. Please try again.") from e
         except anthropic.APIConnectionError as e:
             raise LLMError("Could not reach the AI service. Check the internet connection.") from e
         except anthropic.APIStatusError as e:
