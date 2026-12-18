@@ -80,6 +80,7 @@ class Evidence(BaseModel):
     quote: str
     found: bool  # the quote really appears in the FIR
     page: int | None = None  # worked out by us, not by the AI
+    source: str | None = None  # the paper the quote is in, when it is not the FIR
 
 
 class CheckedEvent(Event):

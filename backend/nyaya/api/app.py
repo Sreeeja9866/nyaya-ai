@@ -231,6 +231,9 @@ async def ingest_upload(
                           paragraphs=paragraphs)
 
 
+MAX_PAPERS = 8  # other papers per request, each cut to 20,000 characters in the prompt
+
+
 class CheckDraftRequest(BaseModel):
     """The lawyer's own draft: paragraphs from /api/ingest, or typed text."""
 
@@ -314,7 +317,7 @@ class DraftRequest(BaseModel):
     notes: str = Field(default="", max_length=2000)  # "anything else I should know?"
     order: OrderSummary | None = None  # an earlier bail order, read by /api/read-order
     own_draft: list[Para] | None = Field(default=None, max_length=400)  # to restructure
-    extra: list[RawDocument] = Field(default=[], max_length=5)  # remand report, other papers
+    extra: list[RawDocument] = Field(default=[], max_length=MAX_PAPERS)  # remand report, other papers
 
 
 class ReviseRequest(BaseModel):
@@ -328,6 +331,9 @@ class ReviseRequest(BaseModel):
     request: str = Field(min_length=1, max_length=1000)
     procedure: str | None = None
     offences: str | None = None
+    # papers the lawyer added (at the start or later in chat), e.g. a note of grounds
+    extra: list[RawDocument] = Field(default=[], max_length=MAX_PAPERS)
+    order: OrderSummary | None = None  # the earlier bail order, as read by /api/read-order
 
 
 class ExportRequest(BaseModel):
@@ -375,13 +381,14 @@ def revise(req: ReviseRequest, llm: Annotated[LLM, Depends(get_llm)], who: AiCal
     t = time.monotonic()
     try:
         r = revise_draft(req.document, req.fir, req.draft, req.request, llm,
-                         offences=req.offences, procedure=req.procedure)
+                         offences=req.offences, procedure=req.procedure, papers=req.extra,
+                         order=req.order)
     except LLMError as e:
         record("revise_failed", who, code=e.code)
         raise _ai_errors(e) from e
     # Counts only: never the request or the draft text.
     record("revise", who, seconds=round(time.monotonic() - t, 1), asked=r.asked,
-           changed=r.draft is not None, refused=len(r.refused),
+           changed=r.draft is not None, refused=len(r.refused), papers=len(req.extra),
            citation_problems=r.draft.citation_problems if r.draft else None, **_tokens(llm))
     return r
 

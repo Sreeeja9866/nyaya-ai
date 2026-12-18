@@ -153,7 +153,8 @@ This is a real project under active development, not a finished product.
   - A draft brought in Word or typed can be *checked and improved*: its citations and bail provision are checked, its figures are checked against the FIR, and the AI reviews each paragraph against the FIR (quotes checked) and suggests improvements. Or it can be *restructured* into a full petition.
   - An earlier bail order is read for its reasons, each checked against the order, and the new petition answers each one.
   - High Court petitions, pre-selected when the Sessions Court has refused bail.
-- 316 unit tests (the AI is replaced by a fake in tests; no test calls the network)
+  - Documents can be added later from the chat box (for example a note of grounds), and every later change can use them. A ground taken from one quotes it, and the quote is checked and linked to its page.
+- 321 unit tests (the AI is replaced by a fake in tests; no test calls the network)
 
 **Designed, ticketed, not yet built:** filling missing facts inside the facts card, state Acts (such as the Telangana depositors Act), a checked list of judgments, workflow graph, React frontend.
 

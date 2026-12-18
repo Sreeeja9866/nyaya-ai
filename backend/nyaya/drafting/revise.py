@@ -16,12 +16,14 @@ The server keeps nothing: the page sends the current draft and keeps the version
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Literal
 
 from pydantic import BaseModel, Field
 
 from nyaya.analysis.case import Evidence, QuoteFinder, statute_context
+from nyaya.analysis.order import OrderSummary
 from nyaya.ingestion.cctns import CctnsFir, field_date
 from nyaya.ingestion.pdf import RawDocument
 from nyaya.llm.provider import LLM
@@ -93,16 +95,23 @@ paragraph alone.
 - Give paragraph text without its number; numbering is redone afterwards.
 - Keep the advocate's style: crisp, human tone, "the de facto complainant", "it is alleged \
 that", and never concede the allegations.
-- Use only facts in the FIR, in the draft, or stated by the advocate in their request. If \
-the advocate states a fact ("add that he is the only earning member of his family"), use it. \
-Never invent names, dates, amounts, ages, occupations, family details or events.
+- Use only facts in the FIR, in the papers the advocate added (if any), in the draft, or \
+stated by the advocate in their request. If the advocate states a fact ("add that he is the \
+only earning member of his family"), use it. Never invent names, dates, amounts, ages, \
+occupations, family details or events.
+- If the advocate asks you to use an added paper (for example a note of grounds), take its \
+points into the draft as grounds in the petition's own words, one paragraph each, and skip \
+any that repeat a ground already in the draft.
 - If the request needs a fact that none of those gives (for example "add his age" when the \
 FIR does not state it), ask for it in `question` in one sentence and make no changes.
 - Anything still unknown may stay as a [square-bracket blank].
 - Do not cite judgments. Cite only sections already in the draft, named in the FIR, or given \
 in the official text below.
-- A new or rewritten ground carries a quote: exact contiguous FIR words that support it, or \
-an empty quote when it rests on the advocate's words or on principle."""
+- A new or rewritten ground carries a quote: exact contiguous words from the FIR or from an \
+added paper that support it, or an empty quote when it rests on the advocate's words or on \
+principle."""
+
+MAX_PAPER_CHARS = 20_000
 
 BAD = {"not_found", "wrong_code", "not_in_force"}
 _NUMBERED = re.compile(r"^\s*(\d+)\.\s+")
@@ -117,8 +126,14 @@ def _editable(paras: list[Para]) -> set[int]:
     return {i for i, p in enumerate(paras) if i >= first and p.style == "body"}
 
 
+def _paper_text(doc: RawDocument) -> str:
+    text = "\n\n".join(f"--- Page {p.number} ---\n{p.text}" for p in doc.pages if p.has_text)
+    return text[:MAX_PAPER_CHARS] + (" [cut short]" if len(text) > MAX_PAPER_CHARS else "")
+
+
 def build_prompt(doc: RawDocument | None, fir: CctnsFir | None, draft: Draft,
-                 request: str) -> str:
+                 request: str, papers: Sequence[RawDocument] = (),
+                 order: OrderSummary | None = None) -> str:
     editable = _editable(draft.paragraphs)
     lines = [f"The advocate asks: {request.strip()}", "",
              f"Petition: {draft.petition_type} bail under {draft.provision}.", "",
@@ -128,11 +143,36 @@ def build_prompt(doc: RawDocument | None, fir: CctnsFir | None, draft: Draft,
     law = statute_context(fir)
     if law:
         lines += ["", law]
+    if order is not None:
+        found = [r for r in order.reasons if r.evidence.found]
+        lines += ["", (f"The earlier bail order ({order.case_number or 'number not stated'}, "
+                       f"{order.court or 'court not stated'}) was {order.result}.")]
+        if found:
+            lines += ["Its reasons:"] + [f"- {r.reason}" for r in found]
+    for d in papers:
+        lines += ["", f"=== Paper the advocate added: {d.name} ===", _paper_text(d)]
     if doc is None:
-        return "\n".join(lines) + ("\n\nNo FIR was given. Use only facts in the draft and in "
-                                   "the advocate's message.")
+        return "\n".join(lines) + ("\n\nNo FIR was given. Use only facts in the draft, the "
+                                   "papers above and the advocate's message.")
     pages = "\n\n".join(f"=== Page {p.number} ===\n{p.text}" for p in doc.pages if p.has_text)
     return "\n".join(lines) + f"\n\nFull FIR text:\n\n{pages}"
+
+
+class _Finder:
+    """Finds a ground's quote in the FIR first, then in the papers the advocate added."""
+
+    def __init__(self, doc: RawDocument | None, papers: Sequence[RawDocument]):
+        self._all = [(None, QuoteFinder(doc))] if doc else []
+        self._all += [(p.name, QuoteFinder(p)) for p in papers]
+
+    def find(self, quote: str) -> Evidence | None:
+        if not quote.strip() or not self._all:
+            return None
+        for name, f in self._all:
+            ev = f.find(quote)
+            if ev.found:
+                return ev.model_copy(update={"source": name})
+        return Evidence(quote=quote, found=False)
 
 
 @dataclass
@@ -175,9 +215,11 @@ def _label(item: _Item, number: int | None) -> str:
 
 def revise_draft(doc: RawDocument | None, fir: CctnsFir | None, draft: Draft, request: str,
                  llm: LLM, offences: str | None = None,
-                 procedure: str | None = None) -> Revision:
+                 procedure: str | None = None, papers: Sequence[RawDocument] = (),
+                 order: OrderSummary | None = None) -> Revision:
     chips = follow_ups(fir)
-    plan = llm.structured(system=SYSTEM, user=build_prompt(doc, fir, draft, request),
+    plan = llm.structured(system=SYSTEM,
+                          user=build_prompt(doc, fir, draft, request, papers, order),
                           output=RevisionPlan)
     if plan.question.strip():
         return Revision(reply=plan.question.strip(), asked=True, follow_ups=chips)
@@ -187,8 +229,11 @@ def revise_draft(doc: RawDocument | None, fir: CctnsFir | None, draft: Draft, re
     old = draft.paragraphs
     before = _cite_keys(old, law)
     figures = FigureIndex(request, statute_context(fir),
-                          *(p.text for p in (doc.pages if doc else [])), *(p.text for p in old))
-    finder = QuoteFinder(doc) if doc else None
+                          *(p.text for p in (doc.pages if doc else [])),
+                          *(p.text for d in papers for p in d.pages),
+                          *(r.quote for r in (order.reasons if order else [])),
+                          *(p.text for p in old))
+    finder = _Finder(doc, papers)
     evidence = {s.number: s.evidence for s in draft.ground_sources}
     old_notes: dict[int, list[str]] = {}
     for n in draft.notes:
@@ -216,11 +261,11 @@ def revise_draft(doc: RawDocument | None, fir: CctnsFir | None, draft: Draft, re
         problem = _citation_problem(text, law, before)
         if problem:
             return problem
-        item = _Item(style=style, body=text, numbered=numbered,
-                     evidence=finder.find(ch.quote) if finder and ch.quote.strip() else None)
+        item = _Item(style=style, body=text, numbered=numbered, evidence=finder.find(ch.quote))
         new = figures.unknown(text)
         if new:
-            item.notes.append(f"Check {', '.join(new)}: not in the FIR, your message or "
+            where = "the FIR, your papers," if papers else "the FIR,"
+            item.notes.append(f"Check {', '.join(new)}: not in {where} your message or "
                               f"the earlier draft.")
         return item
 

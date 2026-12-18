@@ -141,6 +141,16 @@
           color:#fff; display:grid; place-items:center; cursor:pointer; }
   .send:disabled { background:#D9D6CB; cursor:default; }
   .composer .small { max-width:720px; margin:6px auto 0; text-align:center; }
+  .composer-inner { padding-left:6px; }
+  .attach { flex:none; width:38px; height:38px; border-radius:50%; border:none; background:transparent;
+            color:var(--muted); display:grid; place-items:center; cursor:pointer; }
+  .attach:hover:not(:disabled) { background:var(--soft); color:var(--accent); }
+  .attach:disabled { opacity:.4; cursor:default; }
+  .attached { max-width:720px; margin:0 auto 6px; padding:0; list-style:none; display:flex; flex-wrap:wrap; gap:6px; }
+  .attached li { display:flex; align-items:center; gap:4px; background:#fff; border:1px solid var(--edge);
+                 border-radius:999px; padding:3px 4px 3px 12px; font-size:13px; max-width:100%; }
+  .attached li span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .composer.over .composer-inner { border-color:var(--accent); background:#F6F8FC; }
 
   /* draft panel */
   .panel { flex:1 1 640px; min-width:0; display:flex; flex-direction:column; background:#F4F2EC;
@@ -268,7 +278,12 @@
     <div class="chat">
       <div class="thread" id="thread"><div class="thread-inner" id="thread-inner" aria-live="polite"></div></div>
       <form class="composer" id="composer">
+        <ul class="attached" id="attached" hidden aria-label="Documents to add"></ul>
         <div class="composer-inner">
+          <button class="attach" id="attach" type="button" aria-label="Add documents to this case" title="Add documents to this case (PDF or Word)">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.4 11.1-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg>
+          </button>
+          <input type="file" id="more" accept="application/pdf,.pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple hidden>
           <textarea id="say" rows="1" maxlength="900" aria-label="Ask for a change to the draft" disabled
             placeholder="You can ask for changes once the draft is ready."></textarea>
           <button class="send" id="send" type="submit" aria-label="Send" disabled>
@@ -522,6 +537,7 @@ async function ingestFile(file, kind) {
   return data;
 }
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const andList = (xs) => xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`;
 
 async function begin() {
   const typed = $("typed").value.trim();
@@ -549,7 +565,7 @@ async function begin() {
     else { extraDocs.push(data.document); read.push(`${KIND_LABEL[kind] || "a document"} (${name})`); }
   });
   if (typed && !ownDraft) { ownDraft = { name: "Typed draft", text: typed }; read.push("your typed draft"); }
-  if (read.length) b.prepend(para(`I read ${read.join(", ").replace(/, ([^,]*)$/, " and $1")}.`));
+  if (read.length) b.prepend(para(`I read ${andList(read)}.`));
   else { b.append(para("I could not read any of the documents.")); newCaseButton(b); return; }
 
   if (orders.length) await readOrder();
@@ -578,24 +594,32 @@ async function readOrder() {
     order = await postJson("/api/read-order", { document: doc });
   } catch (e) {
     b.replaceChildren(el("div", "err", `I could not read the order: ${e.message}`));
-    return;
+    return b;
   }
   b.replaceChildren();
   const what = [order.case_number, order.court && `before the ${order.court}`, order.order_date && `on ${order.order_date}`].filter(Boolean).join(", ");
   b.append(para(`The earlier bail order${what ? ` (${what})` : ""}: bail was ${RESULT[order.result] || order.result}.`));
   const found = order.reasons.filter((r) => r.evidence.found);
   if (found.length) {
-    b.append(para(order.result === "rejected" ? "The reasons the court gave. I'll answer each one in the grounds:" : "The reasons the court gave:"));
+    b.append(para(order.result !== "rejected" ? "The reasons the court gave:"
+      : cur >= 0 ? "The reasons the court gave. Ask me and I'll answer each one in the grounds:"
+      : "The reasons the court gave. I'll answer each one in the grounds:"));
     const ol = el("ol", "reasons");
     found.forEach((r) => { const li = el("li", "", r.reason); li.append(pageTag({ page: r.evidence.page, quote: r.evidence.quote }, doc)); ol.append(li); });
     b.append(ol);
   }
   if (order.unverified_quotes) b.append(el("div", "ask", `${plural(order.unverified_quotes, "reason was", "reasons were")} left out: the words I was given are not in the order.`));
   if (orders.length > 1) b.append(el("div", "small", `I read the first order only (${doc.name}).`));
-  if (order.result === "rejected" && !courtTouched && /sessions|district/i.test(order.court || "")) {
+  const lower = order.result === "rejected" && /sessions|district/i.test(order.court || "");
+  if (lower && !factsCard && !courtTouched) {  // still on the way to the facts card
     startCourt = "high_court";
+    if (facts) facts.court = startCourt;
     b.append(para("Bail was refused by the Sessions Court, so I've set this petition for the High Court. You can change that below."));
+  } else if (lower && factsCard && (!facts || facts.court !== "high_court")) {
+    b.append(para(facts ? "Bail was refused by the Sessions Court. To draft for the High Court instead, use Change answers above and choose High Court."
+                        : "Bail was refused by the Sessions Court. If this petition is for the High Court, choose High Court in the card above."));
   }
+  return b;
 }
 
 /* ---------- 2. the facts card (checkpoint 1) ---------- */
@@ -826,7 +850,7 @@ async function runDraft() {
       choices: { clients: facts.clients, custody: facts.custody, earlier_application: facts.earlier,
                  earlier_details: facts.earlierDetails, court: facts.court || "sessions" },
       procedure: facts.procedure, offences: facts.offences,
-      order, own_draft: restructure ? ownParagraphs() : null, extra: extraDocs.slice(0, 5) });
+      order, own_draft: restructure ? ownParagraphs() : null, extra: extraDocs.slice(0, MAX_PAPERS) });
   } catch (e) {
     steps.set(1, "fail");
     b.append(el("div", "err", e.message));
@@ -923,7 +947,7 @@ function checksList(d, paras) {
   if (d.unverified_quotes) add("bad", `${d.unverified_quotes} ground${d.unverified_quotes > 1 ? "s rely" : " relies"} on words I could not find in the FIR (marked red). Check or delete ${d.unverified_quotes > 1 ? "them" : "it"}.`);
   const probs = (d.citations || []).filter((c) => c.status !== "ok");
   if (probs.length) add("warn", `${probs.length} citation${probs.length > 1 ? "s need" : " needs"} checking (marked amber).`);
-  else if ((d.citations || []).length) add("ok", `All ${d.citations.length} citation${d.citations.length > 1 ? "s" : ""} checked against the Act.`);
+  else if ((d.citations || []).length) add("ok", d.citations.length > 1 ? `All ${d.citations.length} citations checked against the Act.` : "The one citation was checked against the Act.");
   if ((d.notes || []).length) add("warn", `${plural(d.notes.length, "point", "points")} to check (marked amber, listed under "Points to check").`);
   if (!ul.children.length) add("ok", "Nothing flagged. Still read it against the FIR before filing.");
   return ul;
@@ -998,7 +1022,7 @@ function renderPanel() {
     clearTimeout(saveTimer); saveTimer = setTimeout(save, 600);
   });
   if (aligned && (d.notes || []).length) body.append(notesDetails(d, v.paragraphs));
-  body.append(...[citationsDetails(d), current && sourcesDetails(d), filingDetails(d)].filter(Boolean));
+  body.append(...[citationsDetails(d), (current || extraDocs.length) && sourcesDetails(d), filingDetails(d)].filter(Boolean));
   status();
 }
 function notesDetails(d, paras) {
@@ -1051,11 +1075,16 @@ function sourcesDetails(d) {
   const ul = el("ul");
   d.ground_sources.forEach((s) => {
     const li = el("li", "", `Paragraph ${s.number}: `);
-    if (s.evidence.found) { li.append(el("q", "", s.evidence.quote)); li.append(pageTag({ page: s.evidence.page, quote: s.evidence.quote })); }
-    else { li.append(el("q", "", s.evidence.quote)); li.append(el("span", "tag bad", "not in the FIR")); }
+    const paper = s.evidence.source ? extraDocs.find((x) => x.name === s.evidence.source) : null;
+    li.append(el("q", "", s.evidence.quote));
+    if (s.evidence.found && s.evidence.source) {
+      li.append(el("span", "small", ` (${s.evidence.source}) `));
+      if (paper) li.append(pageTag({ page: s.evidence.page, quote: s.evidence.quote }, paper));
+    } else if (s.evidence.found) li.append(pageTag({ page: s.evidence.page, quote: s.evidence.quote }));
+    else li.append(el("span", "tag bad", extraDocs.length ? "not in the FIR or your papers" : "not in the FIR"));
     ul.append(li);
   });
-  box.append(d.ground_sources.length ? ul : el("div", "small", "No ground quotes the FIR."));
+  box.append(d.ground_sources.length ? ul : el("div", "small", extraDocs.length ? "No ground quotes the FIR or your papers." : "No ground quotes the FIR."));
   return box;
 }
 function filingDetails(d) {
@@ -1103,9 +1132,95 @@ $("download").onclick = async () => {
 function paintComposer() {
   const ready = cur >= 0 && !busy;
   $("say").disabled = !ready;
-  $("say").placeholder = cur < 0 ? "You can ask for changes once the draft is ready."
-    : busy ? "Working…" : "Ask for a change, for example: add that the client is a student";
-  $("send").disabled = !ready || !$("say").value.trim();
+  $("attach").disabled = busy;
+  $("say").placeholder = busy ? "Working…"
+    : cur < 0 ? (pending.length ? "Press send to add the documents to this case." : "You can ask for changes once the draft is ready.")
+    : pending.length ? "What should I do with it? (optional)"
+    : "Ask for a change, or add a document with the clip";
+  $("send").disabled = busy || (!pending.length && (!ready || !$("say").value.trim()));
+}
+
+/* ---------- documents added later, in chat: they join the case for every later change ---------- */
+let pending = [];
+const MAX_PAPERS = 8;
+function paintAttached() {
+  const ul = $("attached"); ul.replaceChildren(); ul.hidden = !pending.length;
+  pending.forEach((f, i) => {
+    const li = el("li"), x = el("button", "x", "×"); x.type = "button"; x.setAttribute("aria-label", `Remove ${f.name}`);
+    x.onclick = () => { pending.splice(i, 1); paintAttached(); paintComposer(); };
+    li.append(el("span", "", f.name), x); ul.append(li);
+  });
+}
+function attachFiles(list) {
+  [...list].filter((f) => /\.(pdf|docx)$/i.test(f.name)).forEach((f) => {
+    if (pending.length < 5 && !pending.some((x) => x.name === f.name && x.size === f.size)) pending.push(f);
+  });
+  paintAttached(); paintComposer();
+  if (!$("say").disabled) $("say").focus();
+}
+$("attach").addEventListener("click", () => $("more").click());
+$("more").addEventListener("change", (e) => { attachFiles(e.target.files); e.target.value = ""; });
+["dragenter", "dragover"].forEach((t) => $("composer").addEventListener(t, (e) => { e.preventDefault(); if (!busy) $("composer").classList.add("over"); }));
+["dragleave", "drop"].forEach((t) => $("composer").addEventListener(t, (e) => { e.preventDefault(); $("composer").classList.remove("over"); }));
+$("composer").addEventListener("drop", (e) => { if (!busy) attachFiles(e.dataTransfer.files); });
+
+async function addDocuments(text) {
+  const batch = pending; pending = []; paintAttached();
+  busy = true; paintComposer(); clearChips();
+  text = text.trim();
+  userMsg([...batch.map((f) => f.name), text].filter(Boolean).join("\n"));
+  const b = aiMsg();
+  b.append(waitLine(batch.length > 1 ? `Reading ${batch.length} documents…` : "Reading the document…"));
+  const results = await Promise.allSettled(batch.map((f) => ingestFile(f, "auto")));
+  b.replaceChildren();
+  const added = [], papers = [];
+  let newOrder = null, newFir = false;
+  results.forEach((r, i) => {
+    const name = batch[i].name;
+    if (r.status === "rejected") { b.append(el("div", "err", `${name}: ${r.reason.message}`)); return; }
+    const doc = r.value.document, same = (d) => d.text_hash === doc.text_hash;
+    if (doc.kind === "fir" && !current) {  // the saved copy moves to the FIR's key
+      if (cur >= 0) eraseSaved();
+      current = r.value; newFir = true; added.push("the FIR"); return;
+    }
+    if (doc.kind === "fir" && same(current.document)) { b.append(el("div", "ask", `${name} is the FIR I already have.`)); return; }
+    if (doc.kind === "fir") { b.append(el("div", "ask", `${name} looks like a different FIR. I keep working on ${current.document.name}; start a new case for another FIR.`)); return; }
+    if (doc.kind === "order" && !orders.length) { orders.push(doc); newOrder = doc; added.push(`an earlier bail order (${name})`); return; }
+    if (extraDocs.some(same) || orders.some(same)) { b.append(el("div", "ask", `I already have ${name}.`)); return; }
+    if (extraDocs.length >= MAX_PAPERS) { b.append(el("div", "ask", `A case can hold ${MAX_PAPERS} papers, so I did not add ${name}.`)); return; }
+    extraDocs.push(doc); papers.push(doc);
+    added.push(`${name} (${plural(doc.pages.length, "page", "pages")})`);
+  });
+  if (added.length) {
+    const it = added.length > 1 ? "them" : "it";
+    b.prepend(para(`I added ${andList(added)} to this case. ` +
+                   (cur >= 0 ? `Every change you ask for from now on can use ${it}.` : `I'll use ${it} when I draft.`)));
+  }
+  let last = b;
+  if (newOrder) last = await readOrder();
+  save();
+  busy = false; paintComposer();
+  if (!added.length) return;
+  if (newFir && cur >= 0) {
+    const go = el("button", "btn", "Check my draft against this FIR"); go.type = "button";
+    go.onclick = () => {
+      if (busy) return;
+      go.remove();
+      const law = current.law || {};
+      ownDraft = { name: ownDraft ? ownDraft.name : "Current draft", paragraphs: versions[cur].paragraphs };
+      facts = { ...facts, offences: facts.offences || law.offences || law.suggested_offences || null,
+                procedure: facts.procedure || law.procedure || null, mode: "check" };
+      runCheck();
+    };
+    last.append(go);
+  }
+  if (text && cur >= 0) { send(text); return; }
+  if (cur >= 0) {
+    const sugg = papers.map((d) => `Add the grounds in ${d.name}`);
+    if (newOrder && order && order.reasons.some((r) => r.evidence.found)) sugg.push("Answer each reason the earlier order gave");
+    if (sugg.length) last.append(chips(sugg));
+  }
+  scrollDown();
 }
 $("say").addEventListener("input", () => {
   const t = $("say"); t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 180) + "px"; paintComposer();
@@ -1115,9 +1230,10 @@ $("say").addEventListener("keydown", (e) => {
 });
 $("composer").addEventListener("submit", (e) => {
   e.preventDefault();
-  const t = $("say").value; if (!t.trim()) return;
+  const t = $("say").value;
+  if (busy || (!t.trim() && !pending.length)) return;
   $("say").value = ""; $("say").style.height = "auto";
-  send(t);
+  if (pending.length) addDocuments(t); else send(t);
 });
 
 async function send(text) {
@@ -1132,7 +1248,8 @@ async function send(text) {
   try {
     const r = await postJson("/api/revise", {
       document: current ? current.document : null, fir: current ? current.fir : null, request,
-      draft: { ...v.d, paragraphs: v.paragraphs }, procedure: facts.procedure, offences: facts.offences });
+      draft: { ...v.d, paragraphs: v.paragraphs }, procedure: facts.procedure, offences: facts.offences,
+      extra: extraDocs.slice(0, MAX_PAPERS), order });
     revisions++;
     b.replaceChildren(para(r.reply));
     if (r.asked) {
@@ -1195,8 +1312,12 @@ const saveKey = () => SAVE_PREFIX + (current ? current.document.text_hash
   : quickHash(ownDraft ? (ownDraft.text || ownDraft.paragraphs.map((p) => p.text).join("\n")) : ""));
 function save() {
   if ((!current && !ownDraft) || cur < 0) return;
-  try { localStorage.setItem(saveKey(), JSON.stringify({ saved: Date.now(), versions, cur, facts, revisions })); }
-  catch (e) { /* storage full or off: the page still works, it just won't survive a refresh */ }
+  const state = { saved: Date.now(), versions, cur, facts, revisions, order, extra: extraDocs };
+  try { localStorage.setItem(saveKey(), JSON.stringify(state)); }
+  catch (e) {  // too big with the papers: keep the drafts at least
+    try { localStorage.setItem(saveKey(), JSON.stringify({ ...state, extra: [] })); }
+    catch (e2) { /* storage full or off: the page still works, it just won't survive a refresh */ }
+  }
 }
 function loadSaved() { try { return JSON.parse(localStorage.getItem(saveKey())); } catch (e) { return null; } }
 function eraseSaved() { localStorage.removeItem(saveKey()); }
@@ -1211,10 +1332,12 @@ function offerSaved(b, saved, onFresh) {
   open.onclick = () => {
     bar.remove();
     facts = saved.facts; versions = saved.versions; cur = Math.min(saved.cur, versions.length - 1); revisions = saved.revisions || 0;
+    order = order || saved.order || null;
+    (saved.extra || []).forEach((d) => { if (!extraDocs.some((x) => x.text_hash === d.text_hash)) extraDocs.push(d); });
     if (factsCard) { factsCard.apply(facts); factsCard.lock(true); }
     renderPanel();
     const m = aiMsg();
-    m.append(para(`Here is your saved draft${versions.length > 1 ? `, version ${cur + 1} of ${versions.length}` : ""}, with your edits. Ask me for any changes.`));
+    m.append(para(`Here is your saved draft${versions.length > 1 ? `, version ${cur + 1} of ${versions.length}` : ""}, with your edits.${extraDocs.length ? ` I still have the ${plural(extraDocs.length, "paper", "papers")} you added.` : ""} Ask me for any changes.`));
     m.append(chips(versions[cur].d.follow_ups));
     paintComposer();
   };

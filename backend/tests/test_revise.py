@@ -2,8 +2,10 @@
 from fastapi.testclient import TestClient
 
 from nyaya.analysis.case import analyse_case
+from nyaya.analysis.order import OrderReading, OrderReason, read_order
 from nyaya.api.app import app, get_llm
 from nyaya.devtools.sample_analysis import CANNED, CANNED_BODY
+from nyaya.devtools.sample_documents import SAMPLE_ORDER
 from nyaya.devtools.sample_fir import sample_fir_pdf
 from nyaya.drafting.petition import Choices, check_citations, draft_petition
 from nyaya.drafting.revise import (
@@ -16,6 +18,7 @@ from nyaya.drafting.revise import (
     revise_draft,
 )
 from nyaya.ingestion.cctns import field_date, parse_cctns
+from nyaya.ingestion.documents import from_text
 from nyaya.ingestion.pdf import ingest
 from nyaya.llm.fake import FakeLLM
 from nyaya.verification.citations import CaseLaw
@@ -235,3 +238,76 @@ def test_draft_api_returns_follow_ups_and_takes_notes():
 def test_classic_page_is_kept():
     r = TestClient(app).get("/classic")
     assert r.status_code == 200 and "Nyaya AI" in r.text
+
+
+# ---- papers added later in chat (#36): a note of grounds, an earlier order
+
+GROUNDS = from_text("GROUNDS FOR BAIL\n1. The petitioner runs a registered shop since 2015 "
+                    "and has 40 regular customers.\n2. He will furnish two local sureties.",
+                    "grounds-note.docx", "other")
+ORDER = read_order(from_text(SAMPLE_ORDER, "order.pdf", "order"), FakeLLM(OrderReading(
+    court="Principal District and Sessions Judge", case_number="Crl.M.P. No. 456 of 2024",
+    order_date="20.08.2024", result="rejected", petition_type="regular",
+    reasons=[OrderReason(reason="The witnesses may be influenced.",
+                         quote="the petitioner may influence the witnesses")])))
+
+
+def test_papers_and_order_reach_the_prompt():
+    p = build_prompt(DOC, FIR, DRAFT, "add the grounds in my note", [GROUNDS], ORDER)
+    assert "=== Paper the advocate added: grounds-note.docx ===" in p
+    assert "40 regular customers" in p
+    assert "Crl.M.P. No. 456 of 2024" in p and "- The witnesses may be influenced." in p
+    assert p.index("Paper the advocate added") < p.index("Full FIR text")
+
+
+def test_long_papers_are_cut_short():
+    big = from_text("word " * 10_000, "big.pdf", "other")
+    p = build_prompt(None, None, DRAFT, "use it", [big])
+    assert "[cut short]" in p and len(p) < 30_000 + sum(len(x.text) for x in DRAFT.paragraphs)
+
+
+def test_ground_from_a_paper_traces_to_it_and_its_figures_pass():
+    plan = RevisionPlan(reply="Added the ground from your note.", changes=[Change(
+        action="insert_after", paragraph=idx(DRAFT, "3."),
+        text="The petitioner has run a registered shop since 2015 with 40 regular customers.",
+        quote="runs a registered shop since 2015")])
+    r = revise_draft(DOC, FIR, DRAFT, "add the grounds in my note", FakeLLM(plan),
+                     offences="BNS", procedure="BNSS", papers=[GROUNDS])
+    src = {s.number: s.evidence for s in r.draft.ground_sources}
+    assert src[4].found and src[4].source == "grounds-note.docx" and src[4].page == 1
+    assert not [n for n in r.draft.notes if "2015" in n.message or "40" in n.message]
+    # the same text without the paper: the figures are flagged
+    r2 = revise_draft(DOC, FIR, DRAFT, "add a ground", FakeLLM(plan), offences="BNS",
+                      procedure="BNSS")
+    assert any("2015" in n.message for n in r2.draft.notes)
+    assert {s.number: s.evidence.found for s in r2.draft.ground_sources}[4] is False
+
+
+def test_fir_quote_keeps_no_source():
+    plan = RevisionPlan(reply="Done.", changes=[Change(
+        action="replace", paragraph=idx(DRAFT, "2."), text="The complainant paid an advance.",
+        quote="paid Rs. 2,00,000/- in cash as advance")])
+    r = revise_draft(DOC, FIR, DRAFT, "x", FakeLLM(plan), papers=[GROUNDS])
+    ev = {s.number: s.evidence for s in r.draft.ground_sources}[2]
+    assert ev.found and ev.source is None
+
+
+def test_revise_api_takes_papers_and_order():
+    client = TestClient(app)
+    body = client.post("/api/ingest", files={"file": ("f.pdf", sample_fir_pdf(),
+                                                      "application/pdf")}).json()
+    llm = FakeLLM(RevisionPlan(reply="That is already in the draft."))
+    app.dependency_overrides[get_llm] = lambda: llm
+    try:
+        r = client.post("/api/revise", json={
+            "document": body["document"], "fir": body["fir"], "draft": DRAFT.model_dump(),
+            "request": "use my note", "extra": [GROUNDS.model_dump()],
+            "order": ORDER.model_dump()})
+        many = client.post("/api/revise", json={
+            "draft": DRAFT.model_dump(), "request": "x",
+            "extra": [GROUNDS.model_dump()] * 9})
+    finally:
+        app.dependency_overrides.clear()
+    assert r.status_code == 200
+    assert "40 regular customers" in llm.calls[0]["user"] and "456 of 2024" in llm.calls[0]["user"]
+    assert many.status_code == 422

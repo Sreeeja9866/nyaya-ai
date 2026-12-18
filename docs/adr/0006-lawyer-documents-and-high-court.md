@@ -25,6 +25,13 @@ A second petition, usually in the High Court, must disclose that order and answe
 - **The High Court.**
   - The court is a choice on the start screen and on the facts card. When an order shows that a Sessions or District court refused bail, the page pre-selects the High Court; the lawyer confirms it, as for the law version (F1).
   - The High Court cause title is built by rules: the court heading, CRIMINAL PETITION No., the State represented by its Public Prosecutor, and Place: Hyderabad. It is to be confirmed with the advocate (F-list).
+- **Documents added later, in chat.** A clip in the chat box adds papers to the case at any point, for example a note of grounds or the order once it arrives. Drag and drop works too.
+  - Papers join the case, so every later change can use them (at most 8 per case, each cut to 20,000 characters in the prompt). The same FIR again, or a second copy of a paper, is not added twice. A different FIR is refused: that is a new case.
+  - With nothing typed, the assistant offers one-click requests such as "Add the grounds in grounds-note.docx". With an instruction, it carries it out at once.
+  - A ground taken from a paper quotes it. The code finds the quote in the FIR first, then in the papers, and records which one it is in. The lawyer can open the page it came from.
+  - Figures in a paper count as known, so they are not marked.
+  - An FIR added to a draft that was checked without one offers *Check my draft against this FIR*.
+  - The papers are saved with the drafts in the browser, so they survive a reload and are erased with the drafts on download.
 - **Nothing new is stored on the server.** The documents travel with each request, as the FIR does (ADR 0004). A draft brought without an FIR is saved in the browser under a hash of its text, and is erased on download or after 7 days like any other.
 
 ## Consequences
