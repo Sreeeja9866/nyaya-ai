@@ -317,7 +317,15 @@ function showWelcome(badCode) {
 function hideWelcome() { $("welcome").hidden = true; $("upload-card").hidden = false; }
 $("enter").addEventListener("click", async () => {
   if (codeRequired) localStorage.setItem(CODE_KEY, $("code").value.trim());
-  const s = await (await api("/api/access")).json();
+  let s;
+  try {
+    const r = await api("/api/access");
+    if (!r.ok) throw new Error(`the server answered ${r.status}`);
+    s = await r.json();
+  } catch (e) {
+    $("code-err").textContent = `Could not reach Nyaya (${e.message}). Refresh the page and try again.`;
+    return;
+  }
   if (!s.ok) return showWelcome(true);
   localStorage.setItem(AGREE_KEY, new Date().toISOString());
   $("code-err").textContent = "";
