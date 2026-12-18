@@ -133,7 +133,14 @@ This is a real project under active development, not a finished product.
 - AI case analysis (Claude Opus 5.5, structured outputs): summary, sequence of events, each accused's alleged role, whether each section fits the allegations, and points for and against bail. Every point quotes the FIR, and the code checks each quote against the FIR before showing it ([ADR 0002](docs/adr/0002-llm-provider.md))
 - Bail petition draft from three clicks (who the client is, custody, earlier applications): the court heading, parties, section, custody, undertaking, declaration and prayer are filled in by rules, and the AI writes the facts and grounds in the advocate's style. Anything the FIR does not give is left as a highlighted [blank], never guessed. Each ground's quote is checked against the FIR, and grounds that rely on words not in the FIR are marked in red
 - An editable draft in the page, with a filing checklist, and a Word (.docx) download in court format (Times New Roman 12, 1.5 spacing)
-- A pilot page that shows the FIR as a clean summary, the AI analysis and the draft, with every value linked to its page
+- A chat page, as simple as ChatGPT: choose regular or anticipatory bail, upload the FIR and add optional notes. A facts card with page references asks only for what is needed (the client, the law version where the dates leave a choice, earlier applications), and one *Confirm facts and draft* button. Progress is one line, and the draft opens beside the chat. The earlier detailed view, with tabs for the summary, analysis and page text, is kept at `/classic`
+- Follow-up edits in chat ("add a ground that he will cooperate"):
+  - Each request makes a new version; earlier versions are kept, and the lawyer's own edits carry over.
+  - Every version's citations are checked again.
+  - A change that would add a section not in our copy of the Act, from the wrong code or not yet in force, or any judgment, is refused with the reason.
+  - A figure that is in neither the FIR, the lawyer's message nor the earlier draft is marked for checking.
+  - If a request needs a fact the FIR does not give, the assistant asks for it instead of guessing.
+  - The heading, parties and title stay as the rules built them. Suggestion chips come from a fixed list.
 - Pilot readiness: invite codes and a daily AI limit per tester, a privacy notice and one-time agreement (with a warning not to upload sexual-offence or POCSO FIRs), drafts saved only in the lawyer's browser and erased on download or after 7 days, and a feedback form. Usage records hold counts and timings, never case content
 - Container image built and smoke-tested in CI, with a [deployment guide](docs/deploy.md) for Google Cloud Run in Mumbai
 - Statute knowledge base: the official text of every section of the BNS, BNSS, IPC and CrPC (about 2,000 sections, with state amendments to the CrPC kept apart), and of the Dowry Prohibition, NDPS, POCSO, SC/ST, IT and NI Acts, built from Gazette and India Code copies. It offers exact lookup down to the sub-section, and keyword search ([ADR 0005](docs/adr/0005-statute-knowledge-base.md))
@@ -141,9 +148,9 @@ This is a real project under active development, not a finished product.
   - The section must be in our copy of the Act, from the code the case is under, and in force on the offence date.
   - Anything else is listed for the lawyer and its paragraph is marked.
   - The analysis shows the official heading and text of each section beside the AI's reading, and the AI is given that text when it judges whether a section fits. Tested on 66 drafts with planted fabricated citations: none passes unflagged.
-- 272 unit tests (the AI is replaced by a fake in tests; no test calls the network)
+- 295 unit tests (the AI is replaced by a fake in tests; no test calls the network)
 
-**Designed, ticketed, not yet built:** lawyer fact confirmation, state Acts (such as the Telangana depositors Act), a checked list of judgments, workflow graph, chat frontend, follow-up edits by chat.
+**Designed, ticketed, not yet built:** filling missing facts inside the facts card, state Acts (such as the Telangana depositors Act), a checked list of judgments, workflow graph, React frontend.
 
 **Open items needing legal input:** a check of 20 inferred rows and one disputed row in the section map, sample petitions for the template, test FIRs, and the set of landmark judgments to include.
 

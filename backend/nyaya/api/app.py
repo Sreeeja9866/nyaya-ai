@@ -13,7 +13,7 @@ from typing import Annotated
 
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from nyaya.analysis.case import CaseAnalysisResult, analyse_case
 from nyaya.api.access import Access, ai_call, get_access, tester
@@ -21,6 +21,7 @@ from nyaya.api.feedback import Feedback, record
 from nyaya.devtools.sample_fir import sample_fir_pdf
 from nyaya.drafting.docx_export import to_docx
 from nyaya.drafting.petition import Choices, Draft, Para, draft_petition
+from nyaya.drafting.revise import Revision, follow_ups, revise_draft
 from nyaya.ingestion.cctns import CctnsFir, field_date, parse_cctns
 from nyaya.ingestion.pdf import DEFAULT_LIMITS, DocKind, IngestError, RawDocument, ingest
 from nyaya.law.resolver import Regime, normalise_sections, resolve
@@ -121,6 +122,12 @@ def index() -> str:
     return _page("index.html")
 
 
+@app.get("/classic", response_class=HTMLResponse)
+def classic() -> str:
+    """The earlier detailed view: tabs for the summary, analysis, complaint and page text."""
+    return _page("classic.html")
+
+
 @app.get("/privacy", response_class=HTMLResponse)
 def privacy() -> str:
     return _page("privacy.html")
@@ -194,6 +201,19 @@ class DraftRequest(BaseModel):
     choices: Choices
     procedure: str | None = None  # "BNSS" / "CrPC" from the law view
     offences: str | None = None  # "BNS" / "IPC" from the law view or the lawyer's choice
+    notes: str = Field(default="", max_length=2000)  # "anything else I should know?"
+
+
+class ReviseRequest(BaseModel):
+    """A follow-up in chat. The page sends the current version (with the lawyer's own edits)
+    and keeps every version itself; the server keeps nothing (ADR 0004)."""
+
+    document: RawDocument
+    fir: CctnsFir | None = None
+    draft: Draft
+    request: str = Field(min_length=1, max_length=1000)
+    procedure: str | None = None
+    offences: str | None = None
 
 
 class ExportRequest(BaseModel):
@@ -221,15 +241,36 @@ def draft(req: DraftRequest, llm: Annotated[LLM, Depends(get_llm)], who: AiCall)
     t = time.monotonic()
     try:
         d = draft_petition(req.document, req.fir, req.analysis, req.choices, req.procedure, llm,
-                           offences=req.offences)
+                           offences=req.offences, notes=req.notes)
     except LLMError as e:
         record("draft_failed", who, code=e.code)
         raise _ai_errors(e) from e
+    d.follow_ups = follow_ups(req.fir)
     record("draft", who, seconds=round(time.monotonic() - t, 1), petition_type=d.petition_type,
            grounds=len(d.ground_sources), unverified=d.unverified_quotes,
            citations=len(d.citations), citation_problems=d.citation_problems,
-           with_analysis=req.analysis is not None, **_tokens(llm))
+           with_analysis=req.analysis is not None, with_notes=bool(req.notes.strip()),
+           **_tokens(llm))
     return d
+
+
+@app.post("/api/revise", response_model=Revision)
+def revise(req: ReviseRequest, llm: Annotated[LLM, Depends(get_llm)], who: AiCall) -> Revision:
+    if req.fir is None:
+        raise HTTPException(422, {"code": "no_form", "message":
+                                  "Revising needs an FIR in the standard police form for now."})
+    t = time.monotonic()
+    try:
+        r = revise_draft(req.document, req.fir, req.draft, req.request, llm,
+                         offences=req.offences, procedure=req.procedure)
+    except LLMError as e:
+        record("revise_failed", who, code=e.code)
+        raise _ai_errors(e) from e
+    # Counts only: never the request or the draft text.
+    record("revise", who, seconds=round(time.monotonic() - t, 1), asked=r.asked,
+           changed=r.draft is not None, refused=len(r.refused),
+           citation_problems=r.draft.citation_problems if r.draft else None, **_tokens(llm))
+    return r
 
 
 @app.post("/api/export-docx")

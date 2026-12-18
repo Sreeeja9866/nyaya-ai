@@ -21,5 +21,20 @@ The chat is the interface, not the control flow. Drafting cannot start until fac
 ## Not in v0.1
 Settings, template picker, research panel, tabs, model controls.
 
+## Implementation (v0.1 pilot)
+Built after the first pilot lawyer found the tabbed page too busy and asked for "a simple UI like ChatGPT". The page (backend/nyaya/api/static/index.html) follows the mock:
+- **Start:** regular or anticipatory bail, the FIR, optional notes. The notes go to the AI as the advocate's own facts.
+- **Facts card:** asks only for what it needs (the client when there are several accused, the code where the dates leave a choice, the bail type, earlier applications). Missing facts are listed and left as [blanks] in the draft; filling them inside the card (#18) is still to come.
+- **Follow-ups:** `/api/revise` (#20). It is stateless: the page sends the current version and keeps every version itself (ADR 0004). The rules live in the backend, in nyaya/drafting/revise.py:
+  - The rule-built lines (heading, parties, title, signature) stay as built.
+  - A new section or judgment that fails the citation check is refused.
+  - A figure that appears from nowhere is marked for checking.
+  - A missing fact makes it ask the advocate instead of guessing.
+  - Every version's citations are checked again.
+  - The suggestion chips come from a fixed list.
+
+  The LangGraph path (#13) will take over this control flow later; the rules stay the same.
+- **Detailed view:** the earlier tabbed page is kept at `/classic`.
+
 ## Consequences
 New graph path: Review draft -> Revise draft -> Verify (follow-ups). Frontend becomes a chat shell plus facts card and draft panel components. See M2 tickets.

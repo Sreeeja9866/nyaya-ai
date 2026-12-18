@@ -70,6 +70,13 @@ class DraftCitation(CitationCheck):
     paragraph: int  # index into Draft.paragraphs
 
 
+class DraftNote(BaseModel):
+    """Something in one paragraph the lawyer should check, e.g. a figure from nowhere."""
+
+    paragraph: int  # index into Draft.paragraphs
+    message: str
+
+
 class Draft(BaseModel):
     petition_type: Literal["regular", "anticipatory"]
     provision: str
@@ -81,6 +88,8 @@ class Draft(BaseModel):
     model: str
     citations: list[DraftCitation] = []  # every citation in the draft, checked
     citation_problems: int = 0  # citations the lawyer must look at
+    notes: list[DraftNote] = []  # other things to check, paragraph by paragraph
+    follow_ups: list[str] = []  # suggestion chips, from revise.FOLLOW_UPS only
 
 
 CHECKLIST = [
@@ -235,7 +244,8 @@ presumption of innocence) appear once, briefly, in one ground.
 the case details, and cite only sections given there or named in the FIR.
 
 Rules:
-- Use only facts in the FIR. Never invent names, dates, amounts or events.
+- Use only facts in the FIR, or facts the advocate states in their notes (if any are \
+given). Never invent names, dates, amounts or events. Never contradict the FIR.
 - Anything the petition needs that the FIR does not give goes in [square brackets] as a \
 blank, e.g. [date of arrest].
 - Each ground carries a quote: exact contiguous FIR words (at most 30 words, no ellipsis) \
@@ -244,7 +254,7 @@ that support it, or an empty quote for a ground of principle.
 
 
 def build_prompt(doc: RawDocument, fir: CctnsFir, analysis: CaseAnalysisResult | None,
-                 choices: Choices, kind: str, who: str) -> str:
+                 choices: Choices, kind: str, who: str, notes: str = "") -> str:
     clients = ", ".join(
         f"A-{a.serial} ({_v(a.name, 'name not stated')})"
         for a in fir.accused if a.serial in choices.clients
@@ -266,6 +276,9 @@ def build_prompt(doc: RawDocument, fir: CctnsFir, analysis: CaseAnalysisResult |
         lines.append("\nPoints the prosecution may raise (answer them where the FIR allows, "
                      "without repeating them):")
         lines += [f"- {o.point}" for o in bad] or ["- none"]
+    if notes.strip():
+        lines.append("\nThe advocate's notes (facts they give that are not in the FIR; ground "
+                     "these with an empty quote):\n" + notes.strip())
     law = statute_context(fir)
     if law:
         lines.append("\n" + law)
@@ -280,13 +293,14 @@ def check_citations(paras: list[Para], law: CaseLaw | None) -> list[DraftCitatio
 
 def draft_petition(doc: RawDocument, fir: CctnsFir, analysis: CaseAnalysisResult | None,
                    choices: Choices, procedure: str | None, llm: LLM,
-                   offences: str | None = None) -> Draft:
+                   offences: str | None = None, notes: str = "") -> Draft:
     """procedure and offences are the codes the law-version resolver chose ("BNSS"/"CrPC",
-    "BNS"/"IPC"), or None while the lawyer has not decided."""
+    "BNS"/"IPC"), or None while the lawyer has not decided. notes are the lawyer's own
+    words given at upload ("anything else I should know?")."""
     parts = rule_parts(fir, procedure, choices)
     body = llm.structured(
         system=SYSTEM,
-        user=build_prompt(doc, fir, analysis, choices, parts["kind"], parts["who"]),
+        user=build_prompt(doc, fir, analysis, choices, parts["kind"], parts["who"], notes),
         output=PetitionBody,
     )
     finder = QuoteFinder(doc)

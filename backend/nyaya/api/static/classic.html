@@ -1,0 +1,1199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nyaya AI · Read an FIR</title>
+<style>
+  :root {
+    --bg:#f7f6f3; --card:#ffffff; --ink:#1c1b19; --muted:#6f6b64; --faint:#a29d94;
+    --line:#e7e4de; --soft:#f2f0ec; --accent:#2f5d8a; --accent-soft:#eaf1f8;
+    --ok:#2e7d4f; --ok-soft:#e8f4ec; --warn:#8a5a00; --warn-soft:#fdf4e3; --bad:#b3261e;
+    --bad-soft:#fbeceb; --radius:14px;
+  }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  a { color:var(--accent); }
+  body { margin:0; background:var(--bg); color:var(--ink);
+         font:15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width:1040px; margin:0 auto; padding:40px 24px 80px; }
+  .brand { display:flex; align-items:baseline; gap:10px; margin-bottom:4px; }
+  .brand h1 { font-size:22px; margin:0; letter-spacing:-.01em; }
+  .tag { font-size:12px; color:var(--muted); background:var(--soft); border:1px solid var(--line);
+         padding:2px 8px; border-radius:999px; }
+  .sub { color:var(--muted); margin:0 0 24px; max-width:680px; }
+
+  /* upload */
+  .upload { background:var(--card); border:1px solid var(--line); border-radius:var(--radius);
+            padding:18px; display:grid; grid-template-columns:1fr auto; gap:14px; align-items:center; }
+  .drop { display:flex; align-items:center; gap:14px; border:1.5px dashed #d5d1c9; border-radius:10px;
+          padding:14px 16px; cursor:pointer; transition:border-color .15s, background .15s; }
+  .drop:hover, .drop.over { border-color:var(--accent); background:var(--accent-soft); }
+  .drop .icon { width:36px; height:36px; border-radius:8px; background:var(--soft); display:grid;
+                place-items:center; color:var(--muted); flex:none; }
+  .drop strong { display:block; font-size:14px; }
+  .drop span { font-size:13px; color:var(--muted); }
+  .controls { display:flex; gap:10px; align-items:center; }
+  select, button { font:inherit; font-size:14px; padding:8px 12px; border-radius:9px;
+                   border:1px solid var(--line); background:#fff; color:var(--ink); }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; cursor:pointer;
+                   padding:8px 18px; font-weight:600; }
+  button.primary:disabled { opacity:.45; cursor:default; }
+  .below { grid-column:1 / -1; display:flex; gap:18px; flex-wrap:wrap; align-items:center;
+           font-size:13px; color:var(--muted); }
+  .below a { color:var(--accent); }
+  details.adv summary { cursor:pointer; }
+  details.adv label { margin-left:12px; }
+
+  /* status */
+  .status { margin:22px 0 0; padding:12px 14px; border-radius:10px; font-size:14px; display:none; }
+  .status.show { display:block; }
+  .status.bad { background:var(--bad-soft); color:var(--bad); }
+  .status.busy { background:var(--soft); color:var(--muted); }
+  .warns { margin-top:10px; }
+  .warn { background:var(--warn-soft); color:var(--warn); padding:8px 12px; border-radius:8px;
+          font-size:13px; margin-top:6px; }
+
+  /* hero */
+  .hero { margin:28px 0 6px; display:flex; justify-content:space-between; gap:20px;
+          align-items:flex-end; flex-wrap:wrap; }
+  .hero h2 { margin:0; font-size:26px; letter-spacing:-.01em; }
+  .hero .meta { color:var(--muted); margin-top:2px; }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; }
+  .chip { font-size:12px; padding:3px 10px; border-radius:999px; background:var(--soft);
+          border:1px solid var(--line); color:var(--muted); white-space:nowrap; }
+  .chip.ok { background:var(--ok-soft); border-color:#cfe6d7; color:var(--ok); }
+
+  /* tabs */
+  .tabs { display:flex; gap:4px; border-bottom:1px solid var(--line); margin:18px 0 20px; }
+  .tabs button { border:none; background:none; border-radius:0; padding:10px 14px; color:var(--muted);
+                 cursor:pointer; border-bottom:2px solid transparent; margin-bottom:-1px; }
+  .tabs button.on { color:var(--ink); border-bottom-color:var(--ink); font-weight:600; }
+  .pane { display:none; } .pane.on { display:block; }
+
+  /* cards */
+  .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(340px, 1fr)); gap:16px;
+          align-items:start; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:var(--radius);
+          padding:18px 20px; }
+  .card h3 { margin:0 0 12px; font-size:13px; text-transform:uppercase; letter-spacing:.06em;
+             color:var(--muted); font-weight:600; }
+  .card.law { border-color:#c9dbec; background:linear-gradient(#fbfdff, #fff); grid-column:1 / -1; }
+  .row { display:grid; grid-template-columns:150px 1fr auto; gap:10px; padding:7px 0;
+         border-top:1px solid var(--soft); align-items:baseline; }
+  .row:first-of-type { border-top:none; }
+  .row .k { color:var(--muted); font-size:13px; }
+  .row .v { font-weight:500; overflow-wrap:anywhere; }
+  .row .v.none { color:var(--faint); font-weight:400; font-style:italic; }
+  .pg { font-size:11px; color:var(--accent); background:var(--accent-soft); border:none;
+        border-radius:6px; padding:1px 6px; cursor:pointer; font-weight:600; }
+  .pg:hover { background:#d9e7f4; }
+  .person + .person { margin-top:14px; padding-top:14px; border-top:1px dashed var(--line); }
+  .person .who { font-weight:600; margin-bottom:4px; }
+  .person .who .chip { margin-left:6px; }
+
+  .law-top { display:flex; gap:28px; flex-wrap:wrap; margin-bottom:12px; }
+  .law-top .big { font-size:22px; font-weight:650; }
+  .law-top .lbl { font-size:12px; color:var(--muted); }
+  .law-top .pending .big { color:var(--warn); }
+  .law-top .pending .lbl { color:var(--warn); }
+  .sec-chips { display:flex; gap:6px; flex-wrap:wrap; margin:4px 0 2px; }
+  .sec { font-size:13px; padding:4px 10px; border-radius:8px; background:var(--soft);
+         border:1px solid var(--line); font-weight:600; }
+  .sec.ask { background:var(--warn-soft); border-color:#f0dcb2; color:var(--warn); }
+  .ask-box { background:var(--warn-soft); color:var(--warn); border-radius:10px; padding:10px 12px;
+             font-size:14px; margin-top:10px; }
+  .muted { color:var(--muted); font-size:13px; }
+  .missing { margin-top:16px; }
+
+  /* complaint */
+  .story { font-size:16px; line-height:1.75; max-width:720px; }
+  .story p { margin:0 0 6px; }
+
+  /* pages */
+  details.page { background:var(--card); border:1px solid var(--line); border-radius:12px;
+                 margin-bottom:10px; }
+  details.page summary { padding:12px 16px; cursor:pointer; font-weight:600; }
+  details.page .body { padding:0 16px 16px; }
+  details.page pre { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; background:#fbfaf8;
+                     border:1px solid var(--line); border-radius:8px; padding:12px;
+                     font:13px/1.55 ui-monospace, Consolas, monospace; }
+  details.page.flash { box-shadow:0 0 0 3px #c9dbec; transition:box-shadow .3s; }
+  table { border-collapse:collapse; font-size:13px; margin:0 0 12px; }
+  th, td { border:1px solid var(--line); padding:4px 8px; text-align:left; }
+  th { background:var(--soft); }
+  .empty { color:var(--muted); padding:30px; text-align:center; }
+
+  /* AI analysis */
+  .ai-intro { display:flex; justify-content:space-between; gap:20px; align-items:center; flex-wrap:wrap; }
+  .ai-intro p { margin:0; max-width:640px; }
+  .note { font-size:13px; color:var(--muted); margin-top:10px; }
+  .note.privacy { color:var(--warn); }
+  .setup { background:var(--soft); border-radius:10px; padding:12px 14px; font-size:14px; margin-top:12px; }
+  .setup code { background:#fff; border:1px solid var(--line); padding:1px 5px; border-radius:5px; }
+  .banner { padding:10px 14px; border-radius:10px; font-size:14px; margin:18px 0; background:var(--accent-soft); color:var(--accent); }
+  .banner.bad { background:var(--bad-soft); color:var(--bad); }
+  .banner.warn { background:var(--warn-soft); color:var(--warn); padding:10px 14px; border-radius:10px; }
+  .covers.cite-bad { color:var(--bad); }
+  details.statute { margin-top:8px; font-size:13px; }
+  details.statute summary { cursor:pointer; color:var(--accent); }
+  .statute-text { white-space:pre-wrap; margin-top:6px; padding:10px 12px; background:var(--soft);
+                  border-radius:8px; font-family:"Times New Roman", serif; font-size:14px; line-height:1.5; }
+  .statute-note { margin-top:6px; color:var(--warn); }
+  .cols { display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:16px; margin-top:16px; }
+  .obs { padding:10px 0; border-top:1px solid var(--soft); }
+  .obs:first-of-type { border-top:none; }
+  .obs .head { font-weight:600; }
+  .obs .det { font-size:14px; margin-top:2px; }
+  .card.for h3 { color:var(--ok); } .card.against h3 { color:var(--bad); }
+  .ev { margin-top:6px; font-size:13px; color:var(--muted); display:flex; gap:8px; align-items:baseline; }
+  .ev q { font-style:italic; }
+  .ev.miss q { color:var(--bad); text-decoration:line-through; }
+  .ev .miss-chip { font-size:11px; font-weight:600; color:var(--bad); background:var(--bad-soft);
+                   padding:1px 6px; border-radius:6px; white-space:nowrap; }
+  .fit { font-size:12px; font-weight:600; padding:2px 8px; border-radius:999px; white-space:nowrap; }
+  .fit.fits { background:var(--soft); color:var(--muted); }
+  .fit.partly, .fit.unclear { background:var(--warn-soft); color:var(--warn); }
+  .fit.does_not_fit { background:var(--ok-soft); color:var(--ok); }
+  .fit.cite-ok { background:var(--ok-soft); color:var(--ok); }
+  .fit.cite-warn { background:var(--warn-soft); color:var(--warn); }
+  .fit.cite-bad { background:var(--bad-soft); color:var(--bad); }
+  .sec-row { display:grid; grid-template-columns:120px 1fr; gap:12px; padding:12px 0; border-top:1px solid var(--soft); }
+  .sec-row:first-of-type { border-top:none; }
+  .sec-row .covers { font-size:13px; color:var(--muted); }
+  .tl { list-style:none; padding:0; margin:0; }
+  .tl li { display:grid; grid-template-columns:110px 1fr; gap:12px; padding:9px 0; border-top:1px solid var(--soft); }
+  .tl li:first-child { border-top:none; }
+  .tl .d { color:var(--muted); font-size:13px; font-variant-numeric:tabular-nums; }
+  .qs { margin:0; padding-left:20px; } .qs li { margin:4px 0; }
+  .spin { display:inline-block; width:14px; height:14px; border:2px solid #c9dbec; border-top-color:var(--accent);
+          border-radius:50%; animation:spin 0.8s linear infinite; vertical-align:-2px; margin-right:8px; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+
+  /* consent + AI status */
+  .consent { display:flex; gap:12px; align-items:center; flex-wrap:wrap; background:var(--accent-soft);
+             color:var(--accent); border-radius:10px; padding:10px 14px; font-size:14px; margin-top:14px; }
+  .consent span { flex:1; min-width:260px; }
+  .consent button { padding:5px 12px; cursor:pointer; }
+  .chip.run { background:var(--accent-soft); border-color:#c9dbec; color:var(--accent); }
+  .chip.fail { background:var(--bad-soft); border-color:#f1cfcc; color:var(--bad); }
+  label.auto { font-size:13px; color:var(--muted); display:flex; gap:6px; align-items:center; margin-top:10px; }
+
+  /* petition */
+  .qgrid { display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:18px; }
+  .qgrid .qt { font-weight:600; margin-bottom:8px; }
+  .qgrid .qt small { font-weight:400; color:var(--muted); }
+  .opts { display:flex; flex-direction:column; gap:6px; }
+  .opt { display:flex; gap:8px; align-items:flex-start; border:1px solid var(--line); border-radius:9px;
+         padding:8px 10px; cursor:pointer; font-size:14px; background:#fff; }
+  .opt:hover { border-color:#c9dbec; }
+  .opt:has(input:checked) { border-color:var(--accent); background:var(--accent-soft); }
+  .opt input { margin-top:3px; }
+  .opt small { display:block; color:var(--muted); }
+  .opts input[type=text] { font:inherit; font-size:14px; padding:7px 10px; border:1px solid var(--line);
+                           border-radius:9px; }
+  .go-row { display:flex; gap:14px; align-items:center; margin-top:16px; flex-wrap:wrap; }
+  .toolbar { position:sticky; top:0; z-index:2; display:flex; gap:8px; align-items:center; flex-wrap:wrap;
+             background:var(--bg); padding:10px 0; }
+  .toolbar .grow { flex:1; color:var(--muted); font-size:13px; }
+  .toolbar button { cursor:pointer; }
+  .blanks { font-weight:600; color:var(--warn); }
+  .paper { background:#fff; border:1px solid var(--line); border-radius:6px; box-shadow:0 2px 14px rgba(0,0,0,.05);
+           padding:56px 64px; max-width:820px; margin:0 auto; outline:none;
+           font:17px/1.8 "Times New Roman", Times, serif; }
+  .paper:focus { border-color:#c9dbec; }
+  .paper p { margin:0 0 12px; text-align:justify; }
+  .paper p[data-style=center_bold] { text-align:center; font-weight:700; }
+  .paper p[data-style=center] { text-align:center; }
+  .paper p[data-style=right] { text-align:right; }
+  .paper p[data-style=left] { text-align:left; }
+  .paper p.unverified { background:var(--bad-soft); box-shadow:-10px 0 0 var(--bad-soft), -13px 0 0 var(--bad); }
+  .paper p.cite-flag { background:var(--warn-soft); box-shadow:-10px 0 0 var(--warn-soft), -13px 0 0 var(--warn); }
+  .paper mark { background:#fdf0c9; color:inherit; border-radius:3px; padding:0 2px; }
+  .after { display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:16px;
+           margin:20px auto 0; max-width:820px; }
+  .checklist { list-style:none; margin:0; padding:0; }
+  .checklist li { display:flex; gap:8px; padding:5px 0; font-size:14px; }
+
+  /* pilot: welcome, footer, restore, feedback */
+  .welcome { margin-bottom:16px; max-width:720px; }
+  .welcome-list { margin:0 0 8px; padding-left:20px; } .welcome-list li { margin:6px 0; }
+  .bad-text { color:var(--bad); }
+  .code-row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:12px; }
+  .code-row input, .fb input, .fb textarea { font:inherit; font-size:14px; padding:7px 10px;
+    border:1px solid var(--line); border-radius:9px; }
+  .foot { margin-top:48px; font-size:13px; color:var(--muted); text-align:center; }
+  .foot a { color:var(--accent); }
+  .restore { display:flex; gap:12px; align-items:center; flex-wrap:wrap; background:var(--warn-soft);
+             color:var(--warn); border-radius:10px; padding:10px 14px; font-size:14px; margin-top:16px; }
+  .restore span { flex:1; } .restore button { cursor:pointer; padding:5px 12px; }
+  .fb { display:flex; flex-direction:column; gap:10px; }
+  .fb .opts { flex-direction:row; flex-wrap:wrap; }
+  .fb textarea { min-height:70px; resize:vertical; }
+  .fb .inline { display:flex; gap:8px; align-items:center; font-size:14px; }
+  .fb .inline input { width:80px; }
+  .card.wide { grid-column:1 / -1; }
+  @media (max-width:640px) { .upload { grid-template-columns:1fr; } .row { grid-template-columns:110px 1fr auto; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="brand"><h1>Nyaya AI</h1><span class="tag">Pilot · FIR to bail petition draft</span></div>
+  <p class="sub">Upload a typed FIR. The standard police FIR form is read field by field with fixed
+    rules, the AI reads the case like a defence lawyer, and you get a bail petition draft to edit
+    and download. Every value and every AI point links back to the page it came from.</p>
+
+  <section class="card welcome" id="welcome" hidden>
+    <h3>Before you start</h3>
+    <ul class="welcome-list">
+      <li>Nyaya AI writes a <strong>first draft for an advocate to review</strong>. It is not legal advice; you check and are responsible for what is filed.</li>
+      <li>Your FIR is read in memory and <strong>not saved on our server</strong>. The AI steps send the FIR text to Anthropic's Claude API.</li>
+      <li class="bad-text"><strong>Do not upload rape, sexual-assault or POCSO FIRs.</strong> The law protects the victim's identity in these cases.</li>
+    </ul>
+    <p class="muted"><a href="/privacy" target="_blank">Read the full privacy notice</a></p>
+    <div class="code-row" id="code-row" hidden>
+      <label for="code">Invite code</label>
+      <input type="password" id="code" autocomplete="off" placeholder="From the invitation">
+      <span class="bad-text" id="code-err"></span>
+    </div>
+    <label class="auto"><input type="checkbox" id="agree"> I have read this and agree</label>
+    <div class="go-row"><button class="primary" id="enter" disabled>Continue</button></div>
+  </section>
+
+  <div class="upload" id="upload-card">
+    <label class="drop" id="drop">
+      <span class="icon">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/></svg>
+      </span>
+      <span><strong id="fname">Choose a PDF or drop it here</strong><span>Typed PDFs only, up to 20 MB</span></span>
+      <input type="file" id="file" accept="application/pdf,.pdf" hidden>
+    </label>
+    <div class="controls">
+      <select id="kind" aria-label="Document type">
+        <option value="fir">FIR</option>
+        <option value="remand_report">Remand report</option>
+        <option value="other">Other document</option>
+      </select>
+      <button class="primary" id="go" disabled>Read</button>
+    </div>
+    <div class="below">
+      <a href="#" id="demo">Try with a made-up FIR</a>
+      <a href="/sample-fir.pdf">Download it</a>
+      <span>Files are read in memory and not saved. No rape, sexual-assault or POCSO FIRs.</span>
+      <details class="adv"><summary>Options</summary>
+        <label><input type="checkbox" id="tables"> Detect tables</label>
+        <label><input type="checkbox" id="layout"> Keep page spacing</label>
+      </details>
+    </div>
+  </div>
+
+  <div class="status" id="status"></div>
+  <div id="result"></div>
+  <footer class="foot">A first draft for an advocate to review, not legal advice. ·
+    <a href="/privacy">Privacy and how it works</a></footer>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+
+/* ---------- pilot access: invite code + one-time agreement ---------- */
+const CODE_KEY = "nyaya.code", AGREE_KEY = "nyaya.agreed.v1";
+function api(url, opts = {}) {
+  const headers = new Headers(opts.headers || {});
+  const code = localStorage.getItem(CODE_KEY);
+  if (code) headers.set("X-Nyaya-Code", code);
+  return fetch(url, { ...opts, headers });
+}
+let codeRequired = false;
+function showWelcome(badCode) {
+  $("welcome").hidden = false;
+  $("upload-card").hidden = true;
+  $("code-row").hidden = !codeRequired;
+  $("agree").checked = $("agree").checked || !!localStorage.getItem(AGREE_KEY);
+  if (badCode) { $("code-err").textContent = "That code did not work. Check the invitation."; localStorage.removeItem(CODE_KEY); }
+  const ok = () => { $("enter").disabled = !$("agree").checked || (codeRequired && !$("code").value.trim()); };
+  $("agree").onchange = ok; $("code").oninput = ok; ok();
+}
+function hideWelcome() { $("welcome").hidden = true; $("upload-card").hidden = false; }
+$("enter").addEventListener("click", async () => {
+  if (codeRequired) localStorage.setItem(CODE_KEY, $("code").value.trim());
+  let s;
+  try {
+    const r = await api("/api/access");
+    if (!r.ok) throw new Error(`the server answered ${r.status}`);
+    s = await r.json();
+  } catch (e) {
+    $("code-err").textContent = `Could not reach Nyaya (${e.message}). Refresh the page and try again.`;
+    return;
+  }
+  if (!s.ok) return showWelcome(true);
+  localStorage.setItem(AGREE_KEY, new Date().toISOString());
+  $("code-err").textContent = "";
+  hideWelcome();
+});
+const accessReady = api("/api/access").then((r) => r.json()).then((s) => {
+  codeRequired = s.required;
+  if (!s.ok || !localStorage.getItem(AGREE_KEY)) { showWelcome(false); return false; }
+  return true;
+}).catch(() => true);
+let chosen = null;
+
+function el(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text !== undefined && text !== null) n.textContent = text;
+  return n;
+}
+function pick(f) {
+  chosen = f || null;
+  $("fname").textContent = chosen ? chosen.name : "Choose a PDF or drop it here";
+  $("go").disabled = !chosen;
+}
+$("file").addEventListener("change", (e) => pick(e.target.files[0]));
+const drop = $("drop");
+["dragenter", "dragover"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", (e) => pick(e.dataTransfer.files[0]));
+
+function status(kind, text) {
+  const s = $("status");
+  s.className = "status show " + kind;
+  s.textContent = text;
+}
+
+/* ---------- small builders ---------- */
+function pageTag(f) {
+  const b = el("button", "pg", "p." + f.page);
+  b.title = `Page ${f.page}: "${f.quote}"`;
+  b.addEventListener("click", () => openPage(f.page));
+  return b;
+}
+function row(label, f, opts = {}) {
+  const r = el("div", "row");
+  r.append(el("div", "k", label));
+  if (f && f.value) {
+    r.append(el("div", "v", opts.fmt ? opts.fmt(f.value) : f.value), pageTag(f));
+  } else {
+    r.append(el("div", "v none", "Not stated in the FIR"), el("span"));
+  }
+  return r;
+}
+function card(title, cls) {
+  const c = el("section", "card" + (cls ? " " + cls : ""));
+  c.append(el("h3", "", title));
+  return c;
+}
+const dt = (v) => v.replace(/^(\d{2})-(\d{2})-(\d{4})\s*(\d{2}:\d{2})?(:\d{2})?$/, (m, d, mo, y, t) => {
+  const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  return `${+d} ${months[+mo - 1] || mo} ${y}${t ? ", " + t : ""}`;
+});
+
+/* ---------- tabs ---------- */
+function tabs(names) {
+  const bar = el("div", "tabs");
+  const panes = {};
+  names.forEach(([key, label]) => {
+    const b = el("button", "", label);
+    b.dataset.key = key;
+    b.addEventListener("click", () => show(key));
+    bar.append(b);
+    panes[key] = el("div", "pane");
+  });
+  function show(key) {
+    bar.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.key === key));
+    Object.entries(panes).forEach(([k, p]) => p.classList.toggle("on", k === key));
+  }
+  return { bar, panes, show };
+}
+let showTab = () => {};
+function openPage(n) {
+  showTab("pages");
+  const d = document.querySelector(`details.page[data-page="${n}"]`);
+  if (!d) return;
+  d.open = true;
+  d.scrollIntoView({ behavior: "smooth", block: "start" });
+  d.classList.add("flash");
+  setTimeout(() => d.classList.remove("flash"), 1200);
+}
+
+/* ---------- sections of the summary ---------- */
+function lawCard(law, fir) {
+  const c = card("Law version", "law");
+  const top = el("div", "law-top");
+  const block = (big, lbl) => { const d = el("div"); d.append(el("div", "big", big), el("div", "lbl", lbl)); return d; };
+  const offences = law.offences
+    ? block(law.offences, "Offences")
+    : law.suggested_offences
+      ? block(law.suggested_offences, "Offences · pre-selected, please confirm")
+      : block("IPC or BNS", "Offences · your choice");
+  if (!law.offences) offences.classList.add("pending");
+  top.append(offences, block(law.procedure || "Needs FIR date", "Procedure"));
+  if (law.regular_bail) top.append(block(law.regular_bail, "Regular bail"));
+  if (law.anticipatory_bail) top.append(block(law.anticipatory_bail, "Anticipatory bail"));
+  c.append(top);
+
+  if (law.sections.length) {
+    const chips = el("div", "sec-chips");
+    law.sections.forEach((s) => {
+      const label = `${s.act || "Act?"} ${s.section}`.trim();
+      const chip = el("span", "sec" + (s.needs_confirmation ? " ask" : ""), label);
+      if (s.reason) chip.title = s.reason;
+      chips.append(chip);
+    });
+    c.append(chips);
+  }
+  if (fir.acts_sections) {
+    const w = el("div", "muted");
+    w.append(document.createTextNode("As written in the FIR: " + fir.acts_sections.value + " "), pageTag(fir.acts_sections));
+    c.append(w);
+  }
+  law.questions.forEach((q) => c.append(el("div", "ask-box", q)));
+  // Until the offence code is chosen, every section is pending; one question covers that.
+  const flagged = law.offences ? law.sections.filter((s) => s.needs_confirmation && s.reason) : [];
+  flagged.forEach((s) => c.append(el("div", "ask-box", `${s.as_written}: ${s.reason}`)));
+  return c;
+}
+
+function caseCard(f) {
+  const c = card("Case");
+  c.append(
+    row("FIR number", f.fir_number),
+    row("Registered", f.fir_date, { fmt: dt }),
+    row("Police station", f.police_station),
+    row("District", f.district),
+    row("Information received", f.information_received, { fmt: dt }),
+    row("Type of information", f.information_type),
+    row("GD entry", f.gd_entry),
+    row("Sent to court", f.dispatched_to_court, { fmt: dt }),
+  );
+  return c;
+}
+function offenceCard(f) {
+  const c = card("Offence");
+  c.append(
+    row("From", f.occurrence_from, { fmt: dt }),
+    row("To", f.occurrence_to, { fmt: dt }),
+    row("Day", f.occurrence_day),
+    row("Place", f.place_address),
+    row("From police station", f.place_distance),
+    row("Property involved", f.properties),
+    row("Value", f.property_value),
+  );
+  return c;
+}
+function personRows(p, wrap, roleLabel) {
+  const who = el("div", "who", p.name ? p.name.value : "Name not stated");
+  if (roleLabel) who.append(el("span", "chip", roleLabel));
+  wrap.append(
+    who,
+    row("Father / husband", p.relative_name),
+    row("Age", p.age),
+  );
+  if (roleLabel) wrap.append(row("Gender", p.gender));  // the complainant section has no gender field
+  wrap.append(row("Occupation", p.occupation), row("Caste", p.caste), row("Address", p.address));
+}
+function complainantCard(f) {
+  const c = card("Complainant");
+  if (!f.complainant) { c.append(el("div", "muted", "Not found")); return c; }
+  const w = el("div", "person"); personRows(f.complainant, w); c.append(w);
+  return c;
+}
+function accusedCard(f) {
+  const c = card(`Accused (${f.accused.length})`);
+  if (!f.accused.length) { c.append(el("div", "muted", "No accused details found")); return c; }
+  f.accused.forEach((p) => { const w = el("div", "person"); personRows(p, w, "A-" + (p.serial || "?")); c.append(w); });
+  return c;
+}
+function officerCard(f) {
+  const c = card("Investigating officer");
+  c.append(row("Name", f.officer_name), row("Rank", f.officer_rank));
+  return c;
+}
+
+function complaintPane(f, pane) {
+  const c = card("Contents of the complaint");
+  if (f.complaint) {
+    const s = el("div", "story");
+    s.append(el("p", "", f.complaint.value));
+    c.append(s);
+    const src = el("div", "muted"); src.append(document.createTextNode("From "), pageTag(f.complaint)); c.append(src);
+  } else c.append(el("div", "muted", "Not found in this FIR"));
+  pane.append(c);
+  if (f.delay_reason) {
+    const d = card("Reason for delay in reporting");
+    d.style.marginTop = "16px";
+    const s = el("div", "story"); s.append(el("p", "", f.delay_reason.value)); d.append(s);
+    const src = el("div", "muted"); src.append(document.createTextNode("From "), pageTag(f.delay_reason)); d.append(src);
+    pane.append(d);
+  }
+}
+
+function pagesPane(doc, pane) {
+  doc.pages.forEach((p) => {
+    const d = el("details", "page");
+    d.dataset.page = p.number;
+    d.append(el("summary", "", `Page ${p.number}` + (p.has_text ? "" : " · no readable text")));
+    const body = el("div", "body");
+    (p.tables || []).forEach((t) => {
+      const table = el("table");
+      t.forEach((r, i) => { const tr = el("tr"); r.forEach((cell) => tr.append(el(i ? "td" : "th", "", cell))); table.append(tr); });
+      body.append(table);
+    });
+    body.append(el("pre", "", p.text || "(no text)"));
+    d.append(body);
+    pane.append(d);
+  });
+}
+
+/* ---------- step 3: AI case analysis ---------- */
+let current = null;      // last /api/ingest response
+let analysis = null;     // cached analysis for the current document
+
+function evidence(ev) {
+  if (!ev || !ev.quote || !ev.quote.trim()) return el("span");
+  const w = el("div", "ev" + (ev.found ? "" : " miss"));
+  w.append(el("q", "", ev.quote));
+  if (ev.found) w.append(pageTag({ page: ev.page, quote: ev.quote }));
+  else w.append(el("span", "miss-chip", "Not found in the FIR"));
+  return w;
+}
+
+/* The analysis runs once per FIR and is shared by the analysis tab and the draft.
+   With the lawyer's one-time consent it starts as soon as the FIR is read, so it is
+   usually finished by the time they have answered the three questions. */
+const CONSENT = "nyaya.autoAnalyse";   // "yes" | "no" | unset
+let job = null;                        // { state: running|done|failed, promise, error, started }
+const listeners = new Set();
+const notify = () => listeners.forEach((f) => f());
+const isDemo = () => current && current.document.name === "synthetic-fir.pdf";
+
+async function postJson(url, body) {
+  let res;
+  try {
+    res = await api(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  } catch (e) { throw new Error("Could not reach the server. Is it still running?"); }
+  if (res.status === 401) { showWelcome(true); throw new Error("Your invite code is needed again."); }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error((data.detail && data.detail.message) || "Something went wrong.");
+  return data;
+}
+
+function startAnalysis() {
+  if (job && job.state === "running") return job.promise;
+  const j = { state: "running", started: Date.now() };
+  job = j;
+  j.promise = postJson("/api/analyse", { document: current.document, fir: current.fir })
+    .then((data) => { if (job === j) { analysis = data; j.state = "done"; notify(); } return data; },
+          (e) => { if (job === j) { j.state = "failed"; j.error = e.message; notify(); } return null; });
+  notify();
+  return j.promise;
+}
+
+function consentBar() {
+  if (localStorage.getItem(CONSENT)) return el("span");
+  const bar = el("div", "consent");
+  bar.append(el("span", "", "Start the AI case analysis automatically after each FIR is read? It saves about half a minute when you draft. It sends the FIR text to Anthropic's Claude API."));
+  const yes = el("button", "", "Yes, start automatically"), no = el("button", "", "Not now");
+  yes.onclick = () => { localStorage.setItem(CONSENT, "yes"); bar.remove(); startAnalysis(); };
+  no.onclick = () => { localStorage.setItem(CONSENT, "no"); bar.remove(); };
+  bar.append(yes, no);
+  return bar;
+}
+
+function aiChip() {
+  const c = el("span", "chip");
+  const paint = () => {
+    c.style.display = job ? "" : "none";
+    if (!job) return;
+    c.className = "chip " + ({ running: "run", failed: "fail", done: "ok" })[job.state];
+    c.textContent = ({ running: "AI analysis running…", failed: "AI analysis failed", done: "AI analysis ready" })[job.state];
+  };
+  listeners.add(paint); paint();
+  return c;
+}
+
+async function analysisPane(pane) {
+  pane.replaceChildren();
+  const intro = card("Read the case like a defence lawyer");
+  const row1 = el("div", "ai-intro");
+  row1.append(el("p", "", "The AI reads the FIR and gives you a short summary, the sequence of events, what each accused is alleged to have done, whether each section fits, and points for and against bail. Every point quotes the FIR, and each quote is checked against the FIR."));
+  const btn = el("button", "primary", "Analyse with AI");
+  row1.append(btn);
+  intro.append(row1);
+  intro.append(el("div", "note privacy", "This sends the FIR text to Anthropic's Claude API. Use made-up or anonymised FIRs unless you are cleared to share client data."));
+  const auto = el("label", "auto");
+  const box = el("input"); box.type = "checkbox"; box.checked = localStorage.getItem(CONSENT) === "yes";
+  box.onchange = () => localStorage.setItem(CONSENT, box.checked ? "yes" : "no");
+  auto.append(box, document.createTextNode("Start automatically after each FIR is read"));
+  intro.append(auto);
+  const setup = el("div");
+  intro.append(setup);
+  pane.append(intro);
+  const out = el("div");
+  pane.append(out);
+
+  fetch("/api/ai-status").then((r) => r.json()).then((s) => {
+    if (!s.configured) {
+      const b = el("div", "setup");
+      b.append(el("strong", "", "AI not set up yet. "), document.createTextNode(s.help));
+      setup.append(b);
+    }
+  }).catch(() => {});
+
+  const paint = () => {
+    btn.disabled = !!job && job.state === "running";
+    btn.textContent = job && job.state !== "running" ? "Run again" : "Analyse with AI";
+    if (!job) { out.replaceChildren(); return; }
+    if (job.state === "running") {
+      const wait = el("div", "banner");
+      wait.append(el("span", "spin"), document.createTextNode("The AI is reading the FIR. This usually takes about half a minute."));
+      out.replaceChildren(wait);
+    } else if (job.state === "failed") {
+      out.replaceChildren(el("div", "banner bad", job.error));
+    } else if (out.dataset.shown !== String(job.started)) {
+      renderAnalysis(analysis, out);
+      out.dataset.shown = String(job.started);
+    }
+  };
+  listeners.add(paint); paint();
+  btn.addEventListener("click", () => startAnalysis());
+  // Dev convenience: ?demo&analyse runs the analysis on the made-up FIR only, never on an upload.
+  if (new URLSearchParams(location.search).has("analyse") && isDemo()) startAnalysis();
+}
+
+/* ---------- step 4: the bail petition ---------- */
+function option(name, value, title, hint, type = "radio") {
+  const l = el("label", "opt");
+  const i = el("input"); i.type = type; i.name = name; i.value = value;
+  const t = el("span", "", title);
+  if (hint) t.append(el("small", "", hint));
+  l.append(i, t);
+  return l;
+}
+
+function markBlanks(p, text) {
+  text.split(/(\[[^\]]*\])/).forEach((part, i) => {
+    if (!part) return;
+    p.append(i % 2 ? el("mark", "", part) : document.createTextNode(part));
+  });
+}
+
+function paperParagraphs(paper) {
+  const out = [];
+  paper.childNodes.forEach((n) => {
+    const text = (n.nodeType === 1 ? n.innerText : n.textContent).replace(/ /g, " ").trim();
+    if (text) out.push({ style: (n.dataset && n.dataset.style) || "body", text });
+  });
+  return out;
+}
+
+function draftPane(pane, f) {
+  pane.replaceChildren();
+  const q = card("Three questions, then the AI writes the petition");
+  const grid = el("div", "qgrid");
+
+  const c1 = el("div");
+  c1.append(el("div", "qt", "Who is your client?"));
+  const o1 = el("div", "opts");
+  const accused = f.accused.length ? f.accused : [{ serial: 1, name: null }];
+  accused.forEach((a) => {
+    const name = a.name ? a.name.value : "Name not stated";
+    const o = option("client", a.serial || 1, `A-${a.serial || "?"} · ${name}`, a.age ? `Aged ${a.age.value}` : "", "checkbox");
+    if (accused.length === 1) o.querySelector("input").checked = true;
+    o1.append(o);
+  });
+  c1.append(o1);
+
+  const c2 = el("div");
+  c2.append(el("div", "qt", "Is the client in custody?"));
+  const o2 = el("div", "opts");
+  const bnss = !current.law || current.law.procedure !== "CrPC";
+  o2.append(option("custody", "in_custody", "In custody", `Regular bail, ${bnss ? "Section 483 BNSS" : "Section 439 CrPC"}`),
+            option("custody", "not_arrested", "Not arrested yet", `Anticipatory bail, ${bnss ? "Section 482 BNSS" : "Section 438 CrPC"}`));
+  c2.append(o2);
+
+  const c3 = el("div");
+  c3.append(el("div", "qt", "Any earlier bail application in this case?"));
+  const o3 = el("div", "opts");
+  const details = el("input"); details.type = "text"; details.style.display = "none";
+  details.placeholder = "Optional: court, number, date, result";
+  o3.append(option("earlier", "none", "No"), option("earlier", "yes", "Yes"), details);
+  o3.addEventListener("change", () => { details.style.display = val("earlier") === "yes" ? "" : "none"; });
+  c3.append(o3);
+
+  grid.append(c1, c2, c3);
+  q.append(grid);
+  const go = el("button", "primary", "Write the draft");
+  const hint = el("span", "muted", "");
+  const goRow = el("div", "go-row");
+  goRow.append(go, hint);
+  q.append(goRow);
+  q.append(el("div", "note", "Everything else is left as [blanks] in the draft for you to fill in, so nothing is guessed."));
+  pane.append(q);
+  const out = el("div");
+  pane.append(out);
+
+  function val(name) { const i = q.querySelector(`input[name=${name}]:checked`); return i ? i.value : null; }
+  const clients = () => [...q.querySelectorAll("input[name=client]:checked")].map((i) => Number(i.value));
+  function check() {
+    const missing = [!clients().length && "client", !val("custody") && "custody", !val("earlier") && "earlier application"].filter(Boolean);
+    go.disabled = missing.length > 0;
+    hint.textContent = missing.length ? "Answer: " + missing.join(", ") : "Takes about a minute.";
+  }
+  q.addEventListener("change", check); check();
+
+  let edited = false;
+  go.addEventListener("click", async () => {
+    if (edited && !confirm("Write a new draft? Your edits to the current draft will be lost.")) return;
+    go.disabled = true;
+    const wait = el("div", "banner");
+    const msg = document.createTextNode("");
+    wait.append(el("span", "spin"), msg);
+    out.replaceChildren(wait);
+    try {
+      if (job && job.state === "running") {
+        msg.textContent = "Finishing the case analysis first, so the grounds can use it…";
+        await job.promise;
+      }
+      msg.textContent = "Writing the petition. This usually takes under a minute.";
+      const choices = { clients: clients(), custody: val("custody"), earlier_application: val("earlier"),
+                        earlier_details: details.value.trim() };
+      const d = await postJson("/api/draft", { document: current.document, fir: current.fir, analysis,
+                                               choices, procedure: current.law && current.law.procedure,
+                                               offences: current.law && current.law.offences });
+      edited = false;
+      restoreBar.remove();
+      renderDraft(d, out, { onEdit: () => { edited = true; }, redraft: () => go.click(), choices });
+      go.textContent = "Write a new draft";
+    } catch (e) {
+      out.replaceChildren(el("div", "banner bad", e.message));
+    } finally {
+      check();
+    }
+  });
+
+  // A draft of this same FIR saved in this browser (#31): offer to reopen it.
+  const saved = loadDraft();
+  const restoreBar = el("div", "restore");
+  if (saved) {
+    const when = new Date(saved.saved).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+    const open = el("button", "", "Open it"), drop = el("button", "", "Discard");
+    restoreBar.append(el("span", "", `You have a saved draft of this FIR from ${when}, with your edits.`), open, drop);
+    q.after(restoreBar);
+    open.onclick = () => {
+      const c = saved.choices || {};
+      (c.clients || []).forEach((n) => { const i = q.querySelector(`input[name=client][value="${n}"]`); if (i) i.checked = true; });
+      ["custody", "earlier"].forEach((k) => {
+        const v = k === "custody" ? c.custody : c.earlier_application;
+        const i = q.querySelector(`input[name=${k}][value="${v}"]`); if (i) i.checked = true;
+      });
+      details.value = c.earlier_details || "";
+      details.style.display = c.earlier_application === "yes" ? "" : "none";
+      check();
+      restoreBar.remove();
+      edited = true;
+      go.textContent = "Write a new draft";
+      renderDraft(saved.d, out, { onEdit: () => { edited = true; }, redraft: () => go.click(),
+                                  choices: c, original: saved.original });
+    };
+    drop.onclick = () => { eraseDraft(); restoreBar.remove(); };
+  }
+
+  // Dev convenience: ?demo&draft answers the questions and drafts, on the made-up FIR only.
+  if (new URLSearchParams(location.search).has("draft") && isDemo()) {
+    q.querySelector("input[name=client]").checked = true;
+    q.querySelector("input[value=in_custody]").checked = true;
+    q.querySelector("input[name=earlier][value=none]").checked = true;
+    check(); go.click();
+  }
+}
+
+/* Saved drafts live only in this browser, keyed by the FIR's text hash (#31, ADR 0004):
+   erased on download and after 7 days. */
+const SAVE_PREFIX = "nyaya.draft.", SAVE_MS = 7 * 24 * 3600 * 1000;
+const saveKey = () => SAVE_PREFIX + current.document.text_hash;
+function purgeOldDrafts() {
+  Object.keys(localStorage).filter((k) => k.startsWith(SAVE_PREFIX)).forEach((k) => {
+    try { if (Date.now() - JSON.parse(localStorage.getItem(k)).saved > SAVE_MS) localStorage.removeItem(k); }
+    catch (e) { localStorage.removeItem(k); }
+  });
+}
+purgeOldDrafts();
+function loadDraft() {
+  try { return JSON.parse(localStorage.getItem(saveKey())); } catch (e) { return null; }
+}
+function saveDraft(d, paragraphs, choices, original) {
+  try {
+    localStorage.setItem(saveKey(), JSON.stringify({ saved: Date.now(), d: { ...d, paragraphs }, choices, original }));
+  } catch (e) { /* storage full or disabled: the page still works, it just will not survive a refresh */ }
+}
+function eraseDraft() { localStorage.removeItem(saveKey()); }
+
+function renderDraft(d, out, { onEdit, redraft, choices, original }) {
+  original = original || d.paragraphs.map((p) => p.text);
+  out.replaceChildren();
+  out.append(el("div", "banner", `Draft by AI (${d.model}): ${d.petition_type} bail under ${d.provision}. Click anywhere in the petition to edit it. Fill the highlighted blanks and check every ground against the FIR before filing.`));
+  if (d.unverified_quotes) {
+    out.append(el("div", "banner bad", `${d.unverified_quotes} ground${d.unverified_quotes > 1 ? "s rely" : " relies"} on words that are not in the FIR. They are marked in red in the petition; check or delete them.`));
+  }
+  const citeIssues = (d.citations || []).filter((c) => c.status !== "ok");
+  if (citeIssues.length) {
+    out.append(el("div", "banner warn", `${citeIssues.length} citation${citeIssues.length > 1 ? "s need" : " needs"} checking: ${[...new Set(citeIssues.map((c) => c.message))].slice(0, 3).join(" ")} The paragraphs are marked in amber; the full list is below the petition.`));
+  }
+
+  const bar = el("div", "toolbar");
+  const count = el("span", "grow");
+  const dl = el("button", "primary", "Download Word (.docx)");
+  const copy = el("button", "", "Copy text");
+  const again = el("button", "", "Write a new draft");
+  bar.append(count, copy, again, dl);
+  out.append(bar);
+
+  const paper = el("div", "paper");
+  paper.contentEditable = "true";
+  paper.spellcheck = true;
+  const unverified = new Set(d.ground_sources.filter((s) => s.evidence.quote && !s.evidence.found).map((s) => s.number + ". "));
+  d.paragraphs.forEach((p, i) => {
+    const n = el("p");
+    n.dataset.style = p.style;
+    const issues = citeIssues.filter((c) => c.paragraph === i);
+    if ([...unverified].some((u) => p.text.startsWith(u))) {
+      n.className = "unverified";
+      n.title = "This ground relies on words that are not in the FIR. Check it or delete it.";
+    } else if (issues.length) {
+      n.className = "cite-flag";
+      n.title = issues.map((c) => c.message).join("\n");
+    }
+    markBlanks(n, p.text);
+    paper.append(n);
+  });
+  out.append(paper);
+
+  const blanks = () => (paper.innerText.match(/\[[^\]]*\]/g) || []).length;
+  const recount = (note = "saved in this browser until you download") => {
+    const n = blanks();
+    count.replaceChildren();
+    if (n) count.append(el("span", "blanks", `${n} blank${n > 1 ? "s" : ""} to fill`), document.createTextNode(" · " + note));
+    else count.textContent = "No blanks left · " + note;
+  };
+  let saveTimer = null;
+  const save = () => saveDraft(d, paperParagraphs(paper), choices, original);
+  paper.addEventListener("input", () => {
+    onEdit(); recount();
+    clearTimeout(saveTimer); saveTimer = setTimeout(save, 600);
+  });
+  save();
+  recount();
+
+  dl.onclick = async () => {
+    dl.disabled = true;
+    try {
+      const fir = current.fir && current.fir.fir_number ? current.fir.fir_number.value : current.document.name;
+      const res = await api("/api/export-docx", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ paragraphs: paperParagraphs(paper), filename: `Bail petition FIR ${fir}` }) });
+      if (!res.ok) throw new Error();
+      const url = URL.createObjectURL(await res.blob());
+      const a = el("a"); a.href = url;
+      a.download = (res.headers.get("content-disposition") || "").match(/filename="([^"]+)"/)?.[1] || "bail-petition.docx";
+      document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      clearTimeout(saveTimer);
+      eraseDraft();
+      recount("downloaded; the copy saved in this browser was erased");
+    } catch (e) {
+      alert("Could not make the Word file. Is the server still running?");
+    } finally { dl.disabled = false; }
+  };
+  copy.onclick = async () => {
+    await navigator.clipboard.writeText(paperParagraphs(paper).map((p) => p.text).join("\n\n"));
+    copy.textContent = "Copied"; setTimeout(() => (copy.textContent = "Copy text"), 1500);
+  };
+  again.onclick = redraft;
+
+  const after = el("div", "after");
+  const src = card("Where each ground comes from");
+  d.ground_sources.forEach((s) => {
+    const r = el("div", "obs");
+    r.append(el("div", "head", "Paragraph " + s.number));
+    if (s.evidence.quote) r.append(evidence(s.evidence));
+    else r.append(el("div", "muted", "General ground, not tied to a line of the FIR."));
+    src.append(r);
+  });
+  const chk = card("Before filing");
+  const ul = el("ul", "checklist");
+  d.checklist.forEach((t) => {
+    const li = el("li"); const b = el("input"); b.type = "checkbox";
+    li.append(b, el("span", "", t)); ul.append(li);
+  });
+  chk.append(ul);
+  after.append(citationsCard(d), src, chk);
+  if (d.optional_details.length) {
+    const opt = card("Optional: details that would strengthen it");
+    const ol = el("ol", "qs");
+    d.optional_details.forEach((t) => ol.append(el("li", "", t)));
+    opt.append(ol);
+    after.append(opt);
+  }
+  after.append(feedbackCard(d, paper, original, blanks));
+  out.append(after);
+}
+
+/* Feedback (#34): ratings and counts only, never the draft or the FIR. */
+function feedbackCard(d, paper, original, blanks) {
+  const c = card("How was this draft?", "wide");
+  const f = el("div", "fb");
+  const opts = el("div", "opts");
+  [["yes", "Useful as a first draft"], ["partly", "Partly useful"], ["no", "Not useful"]]
+    .forEach(([v, t]) => opts.append(option("useful", v, t)));
+  const mins = el("input"); mins.type = "number"; mins.min = 0; mins.max = 600; mins.placeholder = "e.g. 30";
+  const minsRow = el("label", "inline");
+  minsRow.append(document.createTextNode("Minutes saved compared with drafting yourself, roughly:"), mins);
+  const text = el("textarea");
+  text.placeholder = "What did you have to change or add? Please leave out names and case details.";
+  text.maxLength = 1500;
+  const send = el("button", "primary", "Send feedback");
+  send.disabled = true;
+  opts.addEventListener("change", () => { send.disabled = false; });
+  const row = el("div", "go-row"); row.append(send);
+  f.append(opts, minsRow, text, row);
+  c.append(f);
+  send.onclick = async () => {
+    send.disabled = true;
+    const now = paperParagraphs(paper).map((p) => p.text);
+    const changed = now.filter((t, i) => t !== original[i]).length + Math.max(0, original.length - now.length);
+    try {
+      await postJson("/api/feedback", {
+        useful: f.querySelector("input[name=useful]:checked").value,
+        minutes_saved: mins.value === "" ? null : Math.max(0, Math.min(600, Number(mins.value))),
+        changed: text.value.trim(), petition_type: d.petition_type, grounds: d.ground_sources.length,
+        unverified: d.unverified_quotes, blanks_left: blanks(), paragraphs_changed: changed,
+      });
+      c.replaceChildren(el("h3", "", "How was this draft?"), el("div", "", "Thank you. Your feedback was sent."));
+    } catch (e) {
+      send.disabled = false;
+      alert(e.message);
+    }
+  };
+  return c;
+}
+
+/* Statute checks (#11): the official heading and text from the knowledge base, or why not. */
+function officialLine(s) {
+  const o = s.official;
+  if (o && o.heading && o.status !== "not_found") {
+    return el("div", "covers", `Official heading: ${o.heading}` + (o.status === "ok" ? "" : ` · ${o.message}`));
+  }
+  if (o && o.status === "not_found") return el("div", "covers cite-bad", o.message);
+  const why = o && o.status === "not_checked" ? "this Act is not in our knowledge base yet" : "not checked";
+  return el("div", "covers", `Covers: ${s.covers} (AI's reading; ${why})`);
+}
+
+function statuteText(o) {
+  const d = el("details", "statute");
+  d.append(el("summary", "", `Read the official text of Section ${o.citation.section} ${o.citation.act}`),
+           el("div", "statute-text", o.text));
+  if (o.note) d.append(el("div", "statute-note", "Later amendment not shown above: " + o.note));
+  return d;
+}
+
+const CITE_LABELS = { ok: "Checked", not_found: "Not in our copy", wrong_code: "Wrong code", not_in_force: "Not yet in force",
+                      not_checked: "Not checked", unclear: "Act not named", judgment: "Judgment: verify" };
+
+function citationsCard(d) {
+  const c = card("Sections and judgments cited in this draft", "wide");
+  const seen = new Set();
+  const rows = d.citations.filter((x) => {
+    const k = x.citation.judgment ? x.citation.raw : `${x.citation.act}|${x.citation.section}`;
+    if (seen.has(k)) return false; seen.add(k); return true;
+  });
+  if (!rows.length) c.append(el("div", "muted", "No sections or judgments are cited in the text."));
+  rows.forEach((x) => {
+    const r = el("div", "sec-row");
+    const label = x.citation.judgment ? x.citation.raw : `${x.citation.act} ${x.citation.section}`.trim();
+    const left = el("div"); left.append(el("div", "sec", label));
+    const right = el("div");
+    const tone = x.status === "ok" ? "cite-ok" : ["not_found", "wrong_code", "not_in_force"].includes(x.status) ? "cite-bad" : "cite-warn";
+    right.append(el("span", "fit " + tone, CITE_LABELS[x.status] || x.status),
+                 el("div", "det", x.message));
+    if (x.text) right.append(statuteText(x));
+    r.append(left, right); c.append(r);
+  });
+  c.append(el("div", "muted", "Statute text: Gazette of India (BNS, BNSS) and India Code (IPC, CrPC) copies. Check the current text before filing."));
+  return c;
+}
+
+function renderAnalysis(a, out) {
+  out.replaceChildren();
+  out.append(el("div", "banner", `Written by AI (${a.model}). Check each point against the FIR before relying on it.`));
+  if (a.unverified_quotes) {
+    out.append(el("div", "banner bad",
+      `${a.unverified_quotes} quote${a.unverified_quotes > 1 ? "s" : ""} could not be found in the FIR. Those points are marked below; treat them as unreliable.`));
+  }
+
+  const sum = card("Summary");
+  sum.append(el("div", "story", a.summary));
+  out.append(sum);
+
+  const cols = el("div", "cols");
+  [["for_bail", "Points for bail", "for"], ["against_bail", "Points against bail", "against"]].forEach(([side, title, cls]) => {
+    const c = card(title, cls);
+    const items = a.observations.filter((o) => o.side === side);
+    if (!items.length) c.append(el("div", "muted", "None found."));
+    items.forEach((o) => {
+      const d = el("div", "obs");
+      d.append(el("div", "head", o.point), el("div", "det", o.detail), evidence(o.evidence));
+      c.append(d);
+    });
+    cols.append(c);
+  });
+  out.append(cols);
+
+  const labels = { fits: "Fits", partly: "Partly fits", does_not_fit: "Does not fit", unclear: "Unclear" };
+  const secs = card("Do the sections fit the allegations?");
+  secs.style.marginTop = "16px";
+  a.section_checks.forEach((s) => {
+    const r = el("div", "sec-row");
+    const left = el("div");
+    left.append(el("div", "sec", s.section));
+    const right = el("div");
+    const top = el("div");
+    top.append(el("span", "fit " + s.fit, labels[s.fit] || s.fit));
+    right.append(top, officialLine(s), el("div", "det", s.reason), evidence(s.evidence));
+    if (s.official && s.official.text) right.append(statuteText(s.official));
+    r.append(left, right);
+    secs.append(r);
+  });
+  if (!a.section_checks.length) secs.append(el("div", "muted", "No sections to check."));
+  out.append(secs);
+
+  const cols2 = el("div", "cols");
+  const alg = card("What each accused is alleged to have done");
+  a.allegations.forEach((x) => {
+    const d = el("div", "obs");
+    const h = el("div", "head", x.accused);
+    h.append(el("span", "chip", x.specific ? "Specific role" : "General allegation"));
+    h.querySelector(".chip").style.marginLeft = "8px";
+    d.append(h, el("div", "det", x.act), evidence(x.evidence));
+    alg.append(d);
+  });
+  if (!a.allegations.length) alg.append(el("div", "muted", "None found."));
+  const tl = card("Sequence of events");
+  const ul = el("ul", "tl");
+  a.chronology.forEach((e) => {
+    const li = el("li");
+    const right = el("div");
+    right.append(el("div", "", e.what), evidence(e.evidence));
+    li.append(el("div", "d", e.date || "Date not stated"), right);
+    ul.append(li);
+  });
+  tl.append(ul);
+  cols2.append(alg, tl);
+  out.append(cols2);
+
+  const q = card("Optional: details that would strengthen the petition");
+  q.style.marginTop = "16px";
+  const ol = el("ol", "qs");
+  a.questions_for_lawyer.forEach((t) => ol.append(el("li", "", t)));
+  q.append(a.questions_for_lawyer.length ? ol : el("div", "muted", "None."));
+  out.append(q);
+}
+
+/* ---------- render ---------- */
+function render(data) {
+  current = data;
+  analysis = null;
+  job = null;
+  listeners.clear();
+  const out = $("result");
+  out.replaceChildren();
+  const doc = data.document, f = data.fir;
+  const read = doc.pages.filter((p) => p.has_text).length;
+
+  const hero = el("div", "hero");
+  const left = el("div");
+  if (f && f.fir_number) {
+    left.append(el("h2", "", "FIR " + f.fir_number.value));
+    const bits = [f.police_station && f.police_station.value + " PS", f.district && f.district.value,
+                  f.fir_date && "registered " + dt(f.fir_date.value)].filter(Boolean);
+    left.append(el("div", "meta", bits.join(" · ")));
+  } else {
+    left.append(el("h2", "", doc.name));
+    left.append(el("div", "meta", f ? "Standard FIR form" : "Not the standard police FIR form: showing the page text only"));
+  }
+  const chips = el("div", "chips");
+  chips.append(el("span", "chip", `${read} of ${doc.page_count} pages read`));
+  if (f) chips.append(el("span", "chip ok", "Standard FIR form"), el("span", "chip", "Read by rules · no AI"));
+  chips.append(aiChip());
+  hero.append(left, chips);
+  out.append(hero);
+  if (f) out.append(consentBar());
+
+  if (doc.warnings.length) {
+    const w = el("div", "warns");
+    doc.warnings.forEach((t) => w.append(el("div", "warn", t)));
+    out.append(w);
+  }
+
+  const t = f ? tabs([["summary", "Summary"], ["draft", "Bail petition · AI"], ["analysis", "Case analysis · AI"], ["complaint", "Complaint"], ["pages", "Page text"]])
+              : tabs([["pages", "Page text"], ["analysis", "Case analysis · AI"]]);
+  showTab = t.show;
+  out.append(t.bar);
+  Object.values(t.panes).forEach((p) => out.append(p));
+
+  if (f) {
+    const grid = el("div", "grid");
+    if (data.law) grid.append(lawCard(data.law, f));
+    grid.append(caseCard(f), offenceCard(f), complainantCard(f), accusedCard(f), officerCard(f));
+    t.panes.summary.append(grid);
+    if (f.missing.length) {
+      const m = el("div", "missing");
+      m.append(el("div", "ask-box", "Not found in this FIR, please check: " + f.missing.join(", ")));
+      t.panes.summary.append(m);
+    }
+    complaintPane(f, t.panes.complaint);
+  }
+  pagesPane(doc, t.panes.pages);
+  analysisPane(t.panes.analysis);
+  if (f) draftPane(t.panes.draft, f);
+  t.show(f ? "summary" : "pages");
+  const want = new URLSearchParams(location.search).get("tab");
+  if (want && t.panes[want]) t.show(want);
+  if (f && localStorage.getItem(CONSENT) === "yes") startAnalysis();
+}
+
+async function tryDemo() {
+  const blob = await (await fetch("/sample-fir.pdf")).blob();
+  pick(new File([blob], "synthetic-fir.pdf", { type: "application/pdf" }));
+  $("kind").value = "fir";
+  readNow();
+}
+$("demo").addEventListener("click", (e) => { e.preventDefault(); tryDemo(); });
+if (new URLSearchParams(location.search).has("demo")) accessReady.then((ok) => ok && tryDemo());
+
+$("go").addEventListener("click", () => readNow());
+async function readNow() {
+  if (!chosen) return;
+  $("result").replaceChildren();
+  status("busy", "Reading…");
+  $("go").disabled = true;
+  const body = new FormData();
+  body.append("file", chosen);
+  body.append("kind", $("kind").value);
+  body.append("layout", $("layout").checked ? "true" : "false");
+  body.append("tables", $("tables").checked ? "true" : "false");
+  try {
+    const res = await api("/api/ingest", { method: "POST", body });
+    if (res.status === 401) { showWelcome(true); status("bad", "Enter your invite code first."); return; }
+    const data = await res.json();
+    if (!res.ok) { status("bad", (data.detail && data.detail.message) || "Something went wrong."); return; }
+    $("status").className = "status";
+    render(data);
+  } catch (e) {
+    status("bad", "Could not reach the server. Is it still running?");
+  } finally {
+    $("go").disabled = !chosen;
+  }
+}
+</script>
+</body>
+</html>

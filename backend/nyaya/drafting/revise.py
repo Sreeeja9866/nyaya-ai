@@ -1,0 +1,304 @@
+"""Follow-up edits in chat (#20): revise a draft at the advocate's request, then verify it again.
+
+The AI proposes changes paragraph by paragraph; rules decide what is applied:
+- Only the petition's own paragraphs (facts, grounds, closing paragraphs, prayer) can change.
+  The court heading, parties, title, crime line and signature lines are built by rules and stay.
+- A change that would add a section not in our copy of the Act, from the wrong code or not yet
+  in force on the offence date, or any judgment, is not applied, and the advocate is told why.
+- A figure (date, amount, age, number) in new text that is in neither the FIR, the advocate's
+  message nor the earlier draft is marked for the advocate to check.
+- If the request needs a fact that the FIR and the message do not give, the AI asks for it
+  instead, and nothing changes.
+- Every new version has all of its citations checked again before it is returned.
+
+The server keeps nothing: the page sends the current draft and keeps the versions (ADR 0004).
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+from nyaya.analysis.case import Evidence, QuoteFinder, statute_context
+from nyaya.ingestion.cctns import CctnsFir, field_date
+from nyaya.ingestion.pdf import RawDocument
+from nyaya.llm.provider import LLM
+from nyaya.verification.citations import CaseLaw, verify
+
+from .petition import Draft, DraftNote, GroundSource, Para, check_citations
+
+# The suggestion chips under a draft. A fixed list, so a chip can never carry a prompt the
+# advocate did not see. The family-circumstances chip needs facts, so the AI will ask for them.
+FOLLOW_UPS = (
+    "Make the facts paragraph shorter",
+    "Put the strongest ground first",
+    "Add a ground on the client's family circumstances",
+    "Add a ground on parity with the co-accused",
+    "Make the language simpler",
+    "Make the prayer shorter",
+)
+
+
+def follow_ups(fir: CctnsFir | None) -> list[str]:
+    """The chips that make sense for this FIR, at most four."""
+    alone = fir is None or len(fir.accused) < 2
+    return [f for f in FOLLOW_UPS if not (alone and "co-accused" in f)][:4]
+
+
+class Change(BaseModel):
+    action: Literal["replace", "insert_after", "delete"]
+    paragraph: int = Field(description="The P number of the paragraph to replace or delete, "
+                                       "or to insert the new paragraph after.")
+    text: str = Field(default="", description="The new paragraph, without its number. "
+                                              "Empty for delete.")
+    quote: str = Field(default="", description="For a ground: exact contiguous FIR words that "
+                                               "support it (at most 30 words, no ellipsis), or "
+                                               "empty when it rests on the advocate's words or "
+                                               "on principle.")
+
+
+class RevisionPlan(BaseModel):
+    """What the AI proposes."""
+
+    question: str = Field(default="", description=(
+        "Only if the request needs a fact that is in neither the FIR, the draft nor the "
+        "advocate's message: one short question asking for it. Then make no changes."))
+    changes: list[Change] = Field(default_factory=list)
+    reply: str = Field(description="One or two plain sentences to the advocate saying what you "
+                                   "changed, naming paragraphs by their printed number.")
+
+
+class Revision(BaseModel):
+    """What the page gets back."""
+
+    reply: str
+    asked: bool = False  # the reply is a question for the advocate; nothing changed
+    draft: Draft | None = None  # the new version; None when nothing changed
+    refused: list[str] = []  # proposed changes the checks did not allow, and why
+    follow_ups: list[str] = []
+
+
+SYSTEM = """You revise a bail petition draft for a criminal defence advocate in Telangana, \
+India, at their request. The draft is shown paragraph by paragraph as [P<n>]. Paragraphs \
+marked (fixed) are built by rules: the court heading, parties, title, crime line and \
+signature lines. Never change them; if the request is about them, make no change and say in \
+the reply that the advocate can edit those lines directly in the draft.
+
+How to revise:
+- Make the smallest set of changes that does what the advocate asked. Leave every other \
+paragraph alone.
+- Give paragraph text without its number; numbering is redone afterwards.
+- Keep the advocate's style: crisp, human tone, "the de facto complainant", "it is alleged \
+that", and never concede the allegations.
+- Use only facts in the FIR, in the draft, or stated by the advocate in their request. If \
+the advocate states a fact ("add that he is the only earning member of his family"), use it. \
+Never invent names, dates, amounts, ages, occupations, family details or events.
+- If the request needs a fact that none of those gives (for example "add his age" when the \
+FIR does not state it), ask for it in `question` in one sentence and make no changes.
+- Anything still unknown may stay as a [square-bracket blank].
+- Do not cite judgments. Cite only sections already in the draft, named in the FIR, or given \
+in the official text below.
+- A new or rewritten ground carries a quote: exact contiguous FIR words that support it, or \
+an empty quote when it rests on the advocate's words or on principle."""
+
+BAD = {"not_found", "wrong_code", "not_in_force"}
+_NUMBERED = re.compile(r"^\s*(\d+)\.\s+")
+_FIGURE = re.compile(r"\d[\d,./:-]*\d|\d")
+
+
+def _editable(paras: list[Para]) -> set[int]:
+    """The petition's own paragraphs: from the first numbered one on, body style only."""
+    first = next((i for i, p in enumerate(paras) if _NUMBERED.match(p.text)), None)
+    if first is None:
+        return set()
+    return {i for i, p in enumerate(paras) if i >= first and p.style == "body"}
+
+
+def build_prompt(doc: RawDocument, fir: CctnsFir | None, draft: Draft, request: str) -> str:
+    editable = _editable(draft.paragraphs)
+    lines = [f"The advocate asks: {request.strip()}", "",
+             f"Petition: {draft.petition_type} bail under {draft.provision}.", "",
+             "The current draft:"]
+    for i, p in enumerate(draft.paragraphs):
+        lines.append(f"[P{i}]{'' if i in editable else ' (fixed)'} {p.text}")
+    law = statute_context(fir)
+    if law:
+        lines += ["", law]
+    pages = "\n\n".join(f"=== Page {p.number} ===\n{p.text}" for p in doc.pages if p.has_text)
+    return "\n".join(lines) + f"\n\nFull FIR text:\n\n{pages}"
+
+
+@dataclass
+class _Item:
+    style: str
+    body: str  # without its number
+    numbered: bool
+    evidence: Evidence | None = None
+    notes: list[str] = field(default_factory=list)
+
+
+def _cite_keys(paras: list[Para], law: CaseLaw) -> set[tuple[str, str]]:
+    keys = set()
+    for p in paras:
+        for c in verify(p.text, law):
+            keys.add(("judgment", c.citation.raw) if c.citation.judgment
+                     else (c.citation.act, c.citation.section))
+    return keys
+
+
+def _citation_problem(text: str, law: CaseLaw, before: set[tuple[str, str]]) -> str | None:
+    """Why new text may not go in: a citation it adds that cannot be relied on."""
+    for c in verify(text, law):
+        if c.citation.judgment:
+            if ("judgment", c.citation.raw) not in before:
+                return (f"it cited a judgment ({c.citation.raw}), and I do not add judgments "
+                        f"because they cannot be checked yet")
+        elif c.status in BAD and (c.citation.act, c.citation.section) not in before:
+            return (c.message[0].lower() + c.message[1:]).rstrip(".")
+    return None
+
+
+def _norm_figures(text: str) -> str:
+    return text.replace(",", "")
+
+
+def _new_figures(text: str, known: str) -> list[str]:
+    return [f for f in dict.fromkeys(_FIGURE.findall(text))
+            if _norm_figures(f) not in known]
+
+
+def _label(item: _Item, number: int | None) -> str:
+    if item.numbered and number:
+        return f"paragraph {number}"
+    if item.body.startswith("It is therefore prayed"):
+        return "the prayer"
+    return "that paragraph"
+
+
+def revise_draft(doc: RawDocument, fir: CctnsFir | None, draft: Draft, request: str,
+                 llm: LLM, offences: str | None = None,
+                 procedure: str | None = None) -> Revision:
+    chips = follow_ups(fir)
+    plan = llm.structured(system=SYSTEM, user=build_prompt(doc, fir, draft, request),
+                          output=RevisionPlan)
+    if plan.question.strip():
+        return Revision(reply=plan.question.strip(), asked=True, follow_ups=chips)
+
+    law = CaseLaw(offences=offences, procedure=procedure,
+                  offence_date=field_date(fir.occurrence_from) if fir else None)
+    old = draft.paragraphs
+    before = _cite_keys(old, law)
+    known = _norm_figures(" ".join([request, statute_context(fir),
+                                    *(p.text for p in doc.pages), *(p.text for p in old)]))
+    finder = QuoteFinder(doc)
+    evidence = {s.number: s.evidence for s in draft.ground_sources}
+    old_notes: dict[int, list[str]] = {}
+    for n in draft.notes:
+        old_notes.setdefault(n.paragraph, []).append(n.message)
+
+    items: list[_Item | None] = []
+    numbers: list[int | None] = []
+    for i, p in enumerate(old):
+        m = _NUMBERED.match(p.text)
+        num = int(m.group(1)) if m else None
+        numbers.append(num)
+        items.append(_Item(style=p.style, body=p.text[m.end():] if m else p.text,
+                           numbered=bool(m), evidence=evidence.get(num) if num else None,
+                           notes=list(old_notes.get(i, []))))
+
+    editable = _editable(old)
+    inserts: dict[int, list[_Item]] = {}
+    touched: set[int] = set()
+    refused: list[str] = []
+
+    def make(ch: Change, numbered: bool, style: str = "body") -> _Item | str:
+        text = re.sub(r"^\s*(?:\[P\d+\]\s*)?(?:\(fixed\)\s*)?(?:\d+\.\s+)?", "", ch.text).strip()
+        if not text:
+            return "the new text was empty"
+        problem = _citation_problem(text, law, before)
+        if problem:
+            return problem
+        item = _Item(style=style, body=text, numbered=numbered,
+                     evidence=finder.find(ch.quote) if ch.quote.strip() else None)
+        figures = _new_figures(text, known)
+        if figures:
+            item.notes.append(f"Check {', '.join(figures)}: not in the FIR, your message or "
+                              f"the earlier draft.")
+        return item
+
+    applied = False
+    for ch in plan.changes:
+        i = ch.paragraph
+        if i not in editable:
+            if 0 <= i < len(old):
+                refused.append("I can't change the court heading, parties, title or signature "
+                               "lines; edit them directly in the draft.")
+            continue
+        if ch.action == "insert_after":
+            if not numbers[i]:
+                refused.append("New paragraphs go among the numbered paragraphs, before the "
+                               "prayer.")
+                continue
+            new = make(ch, numbered=True)
+            if isinstance(new, str):
+                refused.append(f"I did not add the new paragraph: {new}.")
+            else:
+                inserts.setdefault(i, []).append(new)
+                applied = True
+            continue
+        if i in touched:  # one change per paragraph; later ones are ignored
+            continue
+        touched.add(i)
+        current = items[i]
+        if ch.action == "delete":
+            items[i] = None
+            applied = True
+            continue
+        new = make(ch, numbered=current.numbered, style=current.style)
+        if isinstance(new, str):
+            refused.append(f"I left {_label(current, numbers[i])} as it was: {new}.")
+        else:
+            items[i] = new
+            applied = True
+
+    refused = list(dict.fromkeys(refused))
+    if not applied:
+        return Revision(reply="I did not change the draft." if refused or plan.changes
+                        else plan.reply.strip() or "I did not change the draft.",
+                        refused=refused, follow_ups=chips)
+
+    paras: list[Para] = []
+    sources: list[GroundSource] = []
+    notes: list[DraftNote] = []
+    n = 0
+
+    def emit(item: _Item) -> None:
+        nonlocal n
+        if item.numbered:
+            n += 1
+        paras.append(Para(style=item.style, text=f"{n}. {item.body}" if item.numbered
+                          else item.body))
+        if item.numbered and item.evidence and item.evidence.quote:
+            sources.append(GroundSource(number=n, evidence=item.evidence))
+        notes.extend(DraftNote(paragraph=len(paras) - 1, message=m) for m in item.notes)
+
+    for i, item in enumerate(items):
+        if item is not None:
+            emit(item)
+        for new in inserts.get(i, []):
+            emit(new)
+
+    cites = check_citations(paras, law)  # every version is verified before it is shown
+    new_draft = draft.model_copy(update={
+        "paragraphs": paras,
+        "ground_sources": sources,
+        "unverified_quotes": sum(1 for s in sources if not s.evidence.found),
+        "citations": cites,
+        "citation_problems": sum(1 for c in cites if c.status != "ok"),
+        "notes": notes,
+        "model": llm.name,
+    })
+    return Revision(reply=plan.reply.strip() or "Done.", draft=new_draft, refused=refused,
+                    follow_ups=chips)

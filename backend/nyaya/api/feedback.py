@@ -35,6 +35,7 @@ class Feedback(BaseModel):
     unverified: int | None = Field(default=None, ge=0, le=50)
     blanks_left: int | None = Field(default=None, ge=0, le=500)
     paragraphs_changed: int | None = Field(default=None, ge=0, le=500)
+    revisions: int | None = Field(default=None, ge=0, le=100)  # follow-ups asked in chat
 
 
 def record(event: str, tester: str, **data: object) -> dict:
