@@ -124,7 +124,10 @@ bucket until the lifecycle rule deletes them, or delete them now with
 - `--timeout 300`: an analysis or draft can take a minute.
 
 The command prints the service URL (`https://nyaya-....a.run.app`). Re-run the same command to
-deploy a new version.
+deploy a new version. `backend/.gcloudignore` keeps `.venv`, `.env` and the tests out of the upload.
+
+Cloud Run reserves paths ending in `z`, so `/healthz` answers 404 from outside; check
+`/api/cases/config` instead (it needs no invite code).
 
 ## 6. Check it
 

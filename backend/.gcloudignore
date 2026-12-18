@@ -1,0 +1,15 @@
+# Files never sent to Cloud Build by `gcloud run deploy --source .` (keep in step with .dockerignore)
+.gcloudignore
+.venv/
+.env
+.env.*
+**/__pycache__/
+**/*.pyc
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+tests/
+*.egg-info/
+build/
+dist/
