@@ -28,7 +28,12 @@ judged by the advocate against their sample petitions.
 cd backend
 python -m nyaya.evals            # form + law, free
 python -m nyaya.evals --ai       # also analysis + draft; calls Claude, about $0.12 per FIR
+python -m nyaya.evals --ai --runs 3 --out eval.json   # before any release that can change AI output
 ```
+
+With `--runs`, each case runs several times. The summary shows each stage's score over all
+runs, the worst single run, and the checks that passed in some runs but not others
+("unstable"): those show where the AI is unreliable even when the average looks fine.
 
 ## Results
 

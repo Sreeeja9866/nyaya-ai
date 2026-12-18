@@ -164,7 +164,8 @@ This is a real project under active development, not a finished product.
   - Each case, with every version and paper, is encrypted (AES-256-GCM) in the app and kept in a Google Cloud Storage bucket in Mumbai.
   - The lawyer can reopen it on any device with their invite code. No other lawyer can see it.
   - Cases are kept for 30 days after the last save and can be deleted at any time.
-- 380 unit tests (the AI is replaced by a fake in tests; no test calls the network)
+- Ready for daily use: the daily AI limit per lawyer is kept in Cloud Storage (it survives restarts and works across instances, and a failed call is not counted), the AI call has a timeout and retries with backoff, every log record carries a request id and the cost, and errors show a reference the lawyer can quote. Capacity, release steps and daily checks: [operations](docs/operations.md)
+- 390 unit tests (the AI is replaced by a fake in tests; no test calls the network)
 
 **Designed, ticketed, not yet built:** filling missing facts inside the facts card, state Acts (such as the Telangana depositors Act), a checked list of judgments, workflow graph, React frontend.
 

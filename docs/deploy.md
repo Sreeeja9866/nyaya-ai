@@ -10,6 +10,7 @@ the repository, the image or a chat.
 |---|---|---|
 | The app (FastAPI + pilot page) | Cloud Run, region `asia-south1` (Mumbai) | One container, built from `backend/Dockerfile` |
 | Claude API key, invite codes | Google Secret Manager | Read by the app at start-up as environment variables |
+| Daily AI-call counts per tester | Cloud Storage bucket in `asia-south1` | Tiny `usage/<day>/<label>` objects, deleted after 7 days; no case content |
 | Usage and feedback records | Cloud Logging | Content-free JSON lines (ADR 0004); kept 30 days by default |
 | FIRs and drafts | Nowhere on the server, unless the lawyer turns on My cases | Held in memory for one request; drafts are saved in the lawyer's browser |
 | My cases (opt-in) | Cloud Storage bucket in `asia-south1` | Encrypted by the app before storing (ADR 0008); deleted 30 days after the last save |
@@ -93,24 +94,42 @@ gcloud secrets add-iam-policy-binding nyaya-cases-key `
 
 Never replace this key while cases are saved: a new key makes every saved case unreadable.
 
+## 4b. Daily limit that survives restarts (do this before live use)
+
+Without it the daily count per tester is kept in memory: it resets whenever Cloud Run stops
+the idle instance, and only one instance can run. With it, counts are shared by every
+instance and kept for the Indian day.
+
+```powershell
+$usage = "nyaya-pilot-usage"
+gcloud storage buckets create "gs://$usage" --location asia-south1 --uniform-bucket-level-access `
+  --public-access-prevention --soft-delete-duration 0 --lifecycle-file docs/usage-lifecycle.json
+gcloud storage buckets add-iam-policy-binding "gs://$usage" `
+  --member "serviceAccount:PROJECT_NUMBER-compute@developer.gserviceaccount.com" --role roles/storage.objectUser
+```
+
+Then add `NYAYA_USAGE_BUCKET=nyaya-pilot-usage` to `--set-env-vars` below. If the bucket
+cannot be reached, calls are allowed and a `usage_counter_error` record is logged, so check
+for those (docs/operations.md).
+
 ## 5. Deploy
 
 From `backend/`, without My cases:
 
 ```powershell
 gcloud run deploy nyaya --source . --region asia-south1 --allow-unauthenticated `
-  --max-instances 1 --min-instances 0 --cpu 1 --memory 1Gi --timeout 300 --concurrency 20 `
+  --max-instances 3 --min-instances 0 --cpu 1 --memory 1Gi --timeout 300 --concurrency 20 `
   --set-secrets "ANTHROPIC_API_KEY=anthropic-api-key:latest,NYAYA_INVITE_CODES=nyaya-invite-codes:latest" `
-  --set-env-vars "NYAYA_DAILY_AI_LIMIT=40"
+  --set-env-vars "NYAYA_DAILY_AI_LIMIT=60,NYAYA_USAGE_BUCKET=nyaya-pilot-usage"
 ```
 
 With My cases, add the key and the bucket:
 
 ```powershell
 gcloud run deploy nyaya --source . --region asia-south1 --allow-unauthenticated `
-  --max-instances 1 --min-instances 0 --cpu 1 --memory 1Gi --timeout 300 --concurrency 20 `
+  --max-instances 3 --min-instances 0 --cpu 1 --memory 1Gi --timeout 300 --concurrency 20 `
   --set-secrets "ANTHROPIC_API_KEY=anthropic-api-key:latest,NYAYA_INVITE_CODES=nyaya-invite-codes:latest,NYAYA_CASES_KEY=nyaya-cases-key:latest" `
-  --set-env-vars "NYAYA_DAILY_AI_LIMIT=40,NYAYA_CASES_BUCKET=nyaya-pilot-cases"
+  --set-env-vars "NYAYA_DAILY_AI_LIMIT=60,NYAYA_USAGE_BUCKET=nyaya-pilot-usage,NYAYA_CASES_BUCKET=nyaya-pilot-cases"
 ```
 
 To turn My cases off again, deploy with the first command. Cases already saved stay in the
@@ -119,9 +138,16 @@ bucket until the lifecycle rule deletes them, or delete them now with
 
 - `--allow-unauthenticated` makes the page reachable; the invite codes protect everything that
   reads FIRs or calls the AI.
-- `--max-instances 1`: the daily limit per tester is counted in memory, so the pilot runs one
-  instance. A restart resets the counters, so the Anthropic spend limit (step 1) is the hard cap.
+- `--max-instances 3`: needs `NYAYA_USAGE_BUCKET` (step 4b). Without it, deploy with
+  `--max-instances 1`, because each instance would keep its own counts. Either way the
+  Anthropic spend limit (step 1) is the hard cap.
+- `NYAYA_DAILY_AI_LIMIT=60`: AI calls per lawyer per day. One petition takes about 3 to 5
+  (analysis, draft, a few chat changes), so 60 is about 12 to 20 petitions per lawyer.
+  Raise it for a lawyer who drafts more; capacity is in docs/operations.md.
 - `--timeout 300`: an analysis or draft can take a minute.
+
+For a release to lawyers already using the app, follow the release steps in
+docs/operations.md instead (deploy without traffic, check, then switch).
 
 The command prints the service URL (`https://nyaya-....a.run.app`). Re-run the same command to
 deploy a new version. `backend/.gcloudignore` keeps `.venv`, `.env` and the tests out of the upload.
