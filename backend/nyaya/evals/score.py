@@ -158,6 +158,11 @@ def score_draft(g: Gold, doc: RawDocument, d: Draft, r: CaseResult) -> None:
     r.add("draft", "cites no judgments", not cited, " | ".join(cited))
     rep = [p[:80] for p in ai if _CLOSING.search(p)]
     r.add("draft", "does not repeat custody/undertaking", not rep, " | ".join(rep))
+    # Citation verifier (#11): no section outside our copy of the Act and no wrong code.
+    # "Act not named" and "Act not in the knowledge base" are left to the lawyer, not failures.
+    fake = [f"{c.citation.act} {c.citation.section}: {c.status}" for c in d.citations
+            if c.status in ("not_found", "wrong_code", "not_in_force")]
+    r.add("draft", "every statutory citation verified", not fake, " | ".join(fake))
 
 
 # ---------------------------------------------------------------- running
@@ -185,10 +190,11 @@ def run_case(g: Gold, llm: LLM | None = None) -> CaseResult:
     from nyaya.api.app import law_view
 
     t = time.monotonic()
+    law = law_view(fir)
     d = draft_petition(doc, fir, a,
                        Choices(clients=g.ai.clients, custody=g.ai.custody,
                                earlier_application="none"),
-                       law_view(fir).procedure, llm)
+                       law.procedure, llm, offences=law.offences or law.suggested_offences)
     r.seconds["draft"] = round(time.monotonic() - t, 1)
     score_draft(g, doc, d, r)
     usage = getattr(llm, "usage", None)

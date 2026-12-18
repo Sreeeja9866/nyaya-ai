@@ -38,6 +38,7 @@ class Provision:
     note: str = ""  # a later amendment our copy does not show
     state_amendments: str = ""
     source: str = ""
+    in_force_from: str = ""  # ISO date when known
 
     @property
     def cite(self) -> str:
@@ -90,7 +91,8 @@ def section(act: str, number: str) -> Provision | None:
     if subs:
         text = _sub(r["text"], subs[0]) or r["text"]
     return Provision(name, number.replace(" ", ""), r["heading"], text, r["text"],
-                     r.get("note", ""), r.get("state_amendments", ""), r.get("source", ""))
+                     r.get("note", ""), r.get("state_amendments", ""), r.get("source", ""),
+                     r.get("in_force_from", ""))
 
 
 def _sub(text: str, sub: str) -> str | None:

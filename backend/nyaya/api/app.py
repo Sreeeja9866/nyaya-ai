@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import re
 import time
-from datetime import date
 from importlib.resources import files
 from typing import Annotated
 
@@ -22,7 +21,7 @@ from nyaya.api.feedback import Feedback, record
 from nyaya.devtools.sample_fir import sample_fir_pdf
 from nyaya.drafting.docx_export import to_docx
 from nyaya.drafting.petition import Choices, Draft, Para, draft_petition
-from nyaya.ingestion.cctns import CctnsFir, Field, parse_cctns
+from nyaya.ingestion.cctns import CctnsFir, field_date, parse_cctns
 from nyaya.ingestion.pdf import DEFAULT_LIMITS, DocKind, IngestError, RawDocument, ingest
 from nyaya.law.resolver import Regime, normalise_sections, resolve
 from nyaya.llm import LLM, ClaudeLLM, LLMError, LLMNotConfigured, LLMRefused, ai_configured
@@ -86,23 +85,11 @@ class IngestResponse(BaseModel):
     law: LawView | None = None
 
 
-def _date(f: Field | None) -> date | None:
-    if f is None:
-        return None
-    m = re.search(r"(\d{1,2})[-./](\d{1,2})[-./](\d{4})", f.value)
-    if not m:
-        return None
-    try:
-        return date(int(m.group(3)), int(m.group(2)), int(m.group(1)))
-    except ValueError:
-        return None
-
-
 def law_view(fir: CctnsFir) -> LawView:
-    start, end = _date(fir.occurrence_from), _date(fir.occurrence_to)
+    start, end = field_date(fir.occurrence_from), field_date(fir.occurrence_to)
     r = resolve(
         start,
-        _date(fir.fir_date),
+        field_date(fir.fir_date),
         offence_end_date=end if end and end != start else None,
         fir_acts=[s.act for s in fir.sections],
     )
@@ -206,6 +193,7 @@ class DraftRequest(BaseModel):
     analysis: CaseAnalysisResult | None = None
     choices: Choices
     procedure: str | None = None  # "BNSS" / "CrPC" from the law view
+    offences: str | None = None  # "BNS" / "IPC" from the law view or the lawyer's choice
 
 
 class ExportRequest(BaseModel):
@@ -232,12 +220,14 @@ def draft(req: DraftRequest, llm: Annotated[LLM, Depends(get_llm)], who: AiCall)
                                   "Drafting needs an FIR in the standard police form for now."})
     t = time.monotonic()
     try:
-        d = draft_petition(req.document, req.fir, req.analysis, req.choices, req.procedure, llm)
+        d = draft_petition(req.document, req.fir, req.analysis, req.choices, req.procedure, llm,
+                           offences=req.offences)
     except LLMError as e:
         record("draft_failed", who, code=e.code)
         raise _ai_errors(e) from e
     record("draft", who, seconds=round(time.monotonic() - t, 1), petition_type=d.petition_type,
            grounds=len(d.ground_sources), unverified=d.unverified_quotes,
+           citations=len(d.citations), citation_problems=d.citation_problems,
            with_analysis=req.analysis is not None, **_tokens(llm))
     return d
 

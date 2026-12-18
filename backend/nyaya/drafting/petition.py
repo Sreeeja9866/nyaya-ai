@@ -12,6 +12,10 @@ Every ground carries a quote from the FIR, checked by the same QuoteFinder as th
 
 Anything not known is left as a [bracketed blank] for the lawyer, never guessed. The draft
 is produced from three answers only: who the client is, custody, earlier applications.
+
+Every section and judgment cited anywhere in the finished draft is checked by the citation
+verifier (#11): it must be in our copy of the Act, from the code this case is under, and in
+force on the offence date. Anything else is listed for the lawyer and its paragraph marked.
 """
 from __future__ import annotations
 
@@ -21,10 +25,11 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from nyaya.analysis.case import CaseAnalysisResult, Evidence, QuoteFinder
-from nyaya.ingestion.cctns import CctnsFir, Person
+from nyaya.analysis.case import CaseAnalysisResult, Evidence, QuoteFinder, statute_context
+from nyaya.ingestion.cctns import CctnsFir, Person, field_date
 from nyaya.ingestion.pdf import RawDocument
 from nyaya.llm.provider import LLM
+from nyaya.verification.citations import CaseLaw, CitationCheck, verify
 
 # ---------------------------------------------------------------- inputs and outputs
 
@@ -61,6 +66,10 @@ class GroundSource(BaseModel):
     evidence: Evidence
 
 
+class DraftCitation(CitationCheck):
+    paragraph: int  # index into Draft.paragraphs
+
+
 class Draft(BaseModel):
     petition_type: Literal["regular", "anticipatory"]
     provision: str
@@ -70,6 +79,8 @@ class Draft(BaseModel):
     checklist: list[str]
     optional_details: list[str]
     model: str
+    citations: list[DraftCitation] = []  # every citation in the draft, checked
+    citation_problems: int = 0  # citations the lawyer must look at
 
 
 CHECKLIST = [
@@ -220,6 +231,8 @@ never generic filler. The core principles (bail is the rule and jail the excepti
 presumption of innocence) appear once, briefly, in one ground.
 - Human tone. No template phrases piled up, no unnecessary explanation, no repetition.
 - Do not cite judgments. Do not state punishments.
+- When a ground turns on what a section requires, rely on its official text, given below \
+the case details, and cite only sections given there or named in the FIR.
 
 Rules:
 - Use only facts in the FIR. Never invent names, dates, amounts or events.
@@ -253,12 +266,23 @@ def build_prompt(doc: RawDocument, fir: CctnsFir, analysis: CaseAnalysisResult |
         lines.append("\nPoints the prosecution may raise (answer them where the FIR allows, "
                      "without repeating them):")
         lines += [f"- {o.point}" for o in bad] or ["- none"]
+    law = statute_context(fir)
+    if law:
+        lines.append("\n" + law)
     pages = "\n\n".join(f"=== Page {p.number} ===\n{p.text}" for p in doc.pages if p.has_text)
     return "\n".join(lines) + f"\n\nFull FIR text:\n\n{pages}"
 
 
+def check_citations(paras: list[Para], law: CaseLaw | None) -> list[DraftCitation]:
+    return [DraftCitation(**c.model_dump(), paragraph=i)
+            for i, p in enumerate(paras) for c in verify(p.text, law)]
+
+
 def draft_petition(doc: RawDocument, fir: CctnsFir, analysis: CaseAnalysisResult | None,
-                   choices: Choices, procedure: str | None, llm: LLM) -> Draft:
+                   choices: Choices, procedure: str | None, llm: LLM,
+                   offences: str | None = None) -> Draft:
+    """procedure and offences are the codes the law-version resolver chose ("BNSS"/"CrPC",
+    "BNS"/"IPC"), or None while the lawyer has not decided."""
     parts = rule_parts(fir, procedure, choices)
     body = llm.structured(
         system=SYSTEM,
@@ -280,7 +304,11 @@ def draft_petition(doc: RawDocument, fir: CctnsFir, analysis: CaseAnalysisResult
         paras.append(Para(style="body", text=f"{n}. {text}"))
     paras.append(Para(style="body", text=parts["prayer"]))
     paras += parts["tail"]
+    cites = check_citations(paras, CaseLaw(offences=offences, procedure=procedure,
+                                           offence_date=field_date(fir.occurrence_from)))
     return Draft(
+        citations=cites,
+        citation_problems=sum(1 for c in cites if c.status != "ok"),
         petition_type=parts["kind"],
         provision=parts["provision"],
         paragraphs=paras,

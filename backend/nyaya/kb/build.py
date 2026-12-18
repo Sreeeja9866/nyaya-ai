@@ -44,6 +44,7 @@ class Section:
     note: str = ""  # a later amendment the source copy does not show
     source: str = ""  # set when the text is not from the act's main source
     state_amendments: str = ""  # as printed under the section in the India Code copy
+    in_force_from: str = ""  # ISO date when known; empty = in force before our copy's date
 
 
 SOURCES = {
@@ -57,6 +58,8 @@ SOURCES = {
                                         "2252859ff30/uploads/2023/11/2023110156.pdf")),
 }
 EXPECTED_LAST = {"BNS": "358", "BNSS": "531", "IPC": "511", "CrPC": "484"}
+# Both Sanhitas came into force on 1 July 2024 (the resolver's cutover date).
+IN_FORCE = {"BNS": "2024-07-01", "BNSS": "2024-07-01"}
 
 # The IPC copy predates the Criminal Law (Amendment) Act, 2018 (No. 22 of 2018, in force from
 # 21-4-2018). Its new sections are copied here from the Gazette of India, Part II, Section 1,
@@ -373,7 +376,8 @@ def _repair_headings(path: Path, act: str, secs: list[Section]) -> list[Section]
 def _amend_ipc(secs: list[Section]) -> list[Section]:
     """Add the 2018 sections after the ones they follow and note the change to 376."""
     after = {"376A": "376AB", "376D": "376DA"}
-    new = {s.section: replace(s, source=ACT_22_2018) for s in IPC_2018}
+    new = {s.section: replace(s, source=ACT_22_2018, in_force_from="2018-04-21")
+           for s in IPC_2018}
     if any(s.section in new for s in secs):
         return secs  # the copy already has them
     out = []
@@ -396,6 +400,8 @@ def build(folder: Path) -> dict:
         path = folder / name
         secs = _gazette(path, act) if kind == "gazette" else _india_code(path, act)
         secs = _repair_headings(path, act, secs)
+        if act in IN_FORCE:
+            secs = [replace(s, in_force_from=IN_FORCE[act]) for s in secs]
         if act == "IPC":
             secs = _amend_ipc(secs)
         all_secs += secs

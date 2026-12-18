@@ -137,9 +137,13 @@ This is a real project under active development, not a finished product.
 - Pilot readiness: invite codes and a daily AI limit per tester, a privacy notice and one-time agreement (with a warning not to upload sexual-offence or POCSO FIRs), drafts saved only in the lawyer's browser and erased on download or after 7 days, and a feedback form. Usage records hold counts and timings, never case content
 - Container image built and smoke-tested in CI, with a [deployment guide](docs/deploy.md) for Google Cloud Run in Mumbai
 - Statute knowledge base: the official text of every section of the BNS, BNSS, IPC and CrPC (about 2,000 sections, with state amendments to the CrPC kept apart), built from Gazette and India Code copies. It offers exact lookup down to the sub-section, and keyword search ([ADR 0005](docs/adr/0005-statute-knowledge-base.md))
-- 154 unit tests (the AI is replaced by a fake in tests; no test calls the network)
+- Citation verifier, with no AI. Every section and judgment cited in the draft is found and checked:
+  - The section must be in our copy of the Act, from the code the case is under, and in force on the offence date.
+  - Anything else is listed for the lawyer and its paragraph is marked.
+  - The analysis shows the official heading and text of each section beside the AI's reading, and the AI is given that text when it judges whether a section fits. Tested on 66 drafts with planted fabricated citations: none passes unflagged.
+- 253 unit tests (the AI is replaced by a fake in tests; no test calls the network)
 
-**Designed, ticketed, not yet built:** lawyer fact confirmation, citation verifier, special statutes (NDPS, POCSO and others), workflow graph, chat frontend, follow-up edits by chat.
+**Designed, ticketed, not yet built:** lawyer fact confirmation, special statutes (NDPS, POCSO and others), a checked list of judgments, workflow graph, chat frontend, follow-up edits by chat.
 
 **Open items needing legal input:** a check of 20 inferred rows and one disputed row in the section map, sample petitions for the template, test FIRs, and the set of landmark judgments to include.
 

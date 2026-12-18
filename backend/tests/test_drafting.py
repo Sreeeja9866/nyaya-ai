@@ -111,6 +111,40 @@ def test_llm_asked_for_petition_body():
     assert llm.calls[0]["output"] is PetitionBody
 
 
+def test_draft_citations_checked():
+    d = draft_petition(DOC, FIR, ANALYSIS, ONE_IN_CUSTODY, "BNSS", FakeLLM(CANNED_BODY),
+                       offences="BNS")
+    cited = {(c.citation.act, c.citation.section): c.status for c in d.citations}
+    assert cited[("BNSS", "483")] == "ok"  # the title
+    assert cited[("BNS", "318(4)")] == "ok" and cited[("BNS", "3(5)")] == "ok"  # FIR sections
+    assert d.citation_problems == 0
+    title = next(c for c in d.citations if c.citation.section == "483")
+    assert d.paragraphs[title.paragraph].text.startswith("PETITION FILED UNDER SECTION 483")
+
+
+def test_fabricated_citation_in_a_ground_is_flagged():
+    body = CANNED_BODY.model_copy(deep=True)
+    body.grounds[0].text += " Section 999 of the BNS also has no application."
+    d = draft_petition(DOC, FIR, ANALYSIS, ONE_IN_CUSTODY, "BNSS", FakeLLM(body), offences="BNS")
+    bad = [c for c in d.citations if c.status != "ok"]
+    assert [(c.citation.section, c.status) for c in bad] == [("999", "not_found")]
+    assert d.citation_problems == 1
+    assert d.paragraphs[bad[0].paragraph].text.startswith("2. ")
+
+
+def test_old_code_citation_in_a_new_case_is_flagged():
+    d = draft_petition(DOC, FIR, ANALYSIS, ONE_IN_CUSTODY, "CrPC", FakeLLM(CANNED_BODY),
+                       offences="BNS")
+    assert {(c.citation.act, c.status) for c in d.citations if c.citation.section == "439"} == {
+        ("CrPC", "ok")}  # procedure follows the given code
+
+
+def test_prompt_carries_official_section_text():
+    p = build_prompt(DOC, FIR, ANALYSIS, ONE_IN_CUSTODY, "regular", "petitioner")
+    assert "Official text of the sections cited in the FIR" in p
+    assert "Section 318(4) BNS (Cheating): (4) Whoever cheats" in p
+
+
 def test_docx_export_round_trip():
     data = to_docx([Para(style="center_bold", text="HEADING"), Para(style="body", text="1. Text"),
                     Para(style="body", text="   ")])

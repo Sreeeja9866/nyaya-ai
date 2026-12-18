@@ -14,6 +14,7 @@ from __future__ import annotations
 import re
 from bisect import bisect_right
 from dataclasses import dataclass, field
+from datetime import date
 
 from pydantic import BaseModel
 
@@ -41,6 +42,20 @@ class Person(BaseModel):
 class SectionRef(BaseModel):
     act: str  # "" when the FIR does not say which act
     section: str
+
+
+def field_date(f: Field | None) -> date | None:
+    """The first dd-mm-yyyy (or dd/mm/yyyy, dd.mm.yyyy) date in a field; None if there is
+    none or it is not a real date."""
+    if f is None:
+        return None
+    m = re.search(r"(\d{1,2})[-./](\d{1,2})[-./](\d{4})", f.value)
+    if not m:
+        return None
+    try:
+        return date(int(m.group(3)), int(m.group(2)), int(m.group(1)))
+    except ValueError:
+        return None
 
 
 class CctnsFir(BaseModel):

@@ -64,3 +64,27 @@ def test_llm_receives_system_and_schema():
     llm = FakeLLM(CANNED)
     analyse_case(DOC, FIR, llm)
     assert llm.calls[0]["system"] == SYSTEM and llm.calls[0]["output"] is CaseAnalysis
+
+
+def test_section_checks_are_looked_up_in_the_statute():
+    a = analyse_case(DOC, FIR, FakeLLM(CANNED))
+    first, second = a.section_checks
+    assert first.official.status == "ok" and first.official.heading == "Cheating"
+    assert first.official.text.startswith("(4) Whoever cheats")
+    assert second.official.heading == "Criminal breach of trust"
+
+
+def test_official_lookup_of_what_the_ai_names():
+    from nyaya.analysis.case import official
+    assert official("BNS 318(4)", FIR).status == "ok"
+    assert official("Section 999 BNS", FIR).status == "not_found"
+    assert official("318(4)", FIR).citation.act == "BNS"  # Act taken from the FIR
+    assert official("Section 20 NDPS Act", FIR).status == "not_checked"
+    assert official("whatever", FIR) is None
+
+
+def test_prompt_carries_official_text():
+    p = build_prompt(DOC, FIR)
+    assert "Official text of the sections cited in the FIR" in p
+    assert "Section 316(2) BNS (Criminal breach of trust)" in p
+    assert "judge the fit against those words" in SYSTEM

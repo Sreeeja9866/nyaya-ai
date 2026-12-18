@@ -133,6 +133,13 @@
   .setup code { background:#fff; border:1px solid var(--line); padding:1px 5px; border-radius:5px; }
   .banner { padding:10px 14px; border-radius:10px; font-size:14px; margin:18px 0; background:var(--accent-soft); color:var(--accent); }
   .banner.bad { background:var(--bad-soft); color:var(--bad); }
+  .banner.warn { background:var(--warn-soft); color:var(--warn); padding:10px 14px; border-radius:10px; }
+  .covers.cite-bad { color:var(--bad); }
+  details.statute { margin-top:8px; font-size:13px; }
+  details.statute summary { cursor:pointer; color:var(--accent); }
+  .statute-text { white-space:pre-wrap; margin-top:6px; padding:10px 12px; background:var(--soft);
+                  border-radius:8px; font-family:"Times New Roman", serif; font-size:14px; line-height:1.5; }
+  .statute-note { margin-top:6px; color:var(--warn); }
   .cols { display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:16px; margin-top:16px; }
   .obs { padding:10px 0; border-top:1px solid var(--soft); }
   .obs:first-of-type { border-top:none; }
@@ -148,6 +155,9 @@
   .fit.fits { background:var(--soft); color:var(--muted); }
   .fit.partly, .fit.unclear { background:var(--warn-soft); color:var(--warn); }
   .fit.does_not_fit { background:var(--ok-soft); color:var(--ok); }
+  .fit.cite-ok { background:var(--ok-soft); color:var(--ok); }
+  .fit.cite-warn { background:var(--warn-soft); color:var(--warn); }
+  .fit.cite-bad { background:var(--bad-soft); color:var(--bad); }
   .sec-row { display:grid; grid-template-columns:120px 1fr; gap:12px; padding:12px 0; border-top:1px solid var(--soft); }
   .sec-row:first-of-type { border-top:none; }
   .sec-row .covers { font-size:13px; color:var(--muted); }
@@ -198,6 +208,7 @@
   .paper p[data-style=right] { text-align:right; }
   .paper p[data-style=left] { text-align:left; }
   .paper p.unverified { background:var(--bad-soft); box-shadow:-10px 0 0 var(--bad-soft), -13px 0 0 var(--bad); }
+  .paper p.cite-flag { background:var(--warn-soft); box-shadow:-10px 0 0 var(--warn-soft), -13px 0 0 var(--warn); }
   .paper mark { background:#fdf0c9; color:inherit; border-radius:3px; padding:0 2px; }
   .after { display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:16px;
            margin:20px auto 0; max-width:820px; }
@@ -740,7 +751,8 @@ function draftPane(pane, f) {
       const choices = { clients: clients(), custody: val("custody"), earlier_application: val("earlier"),
                         earlier_details: details.value.trim() };
       const d = await postJson("/api/draft", { document: current.document, fir: current.fir, analysis,
-                                               choices, procedure: current.law && current.law.procedure });
+                                               choices, procedure: current.law && current.law.procedure,
+                                               offences: current.law && current.law.offences });
       edited = false;
       restoreBar.remove();
       renderDraft(d, out, { onEdit: () => { edited = true; }, redraft: () => go.click(), choices });
@@ -816,6 +828,10 @@ function renderDraft(d, out, { onEdit, redraft, choices, original }) {
   if (d.unverified_quotes) {
     out.append(el("div", "banner bad", `${d.unverified_quotes} ground${d.unverified_quotes > 1 ? "s rely" : " relies"} on words that are not in the FIR. They are marked in red in the petition; check or delete them.`));
   }
+  const citeIssues = (d.citations || []).filter((c) => c.status !== "ok");
+  if (citeIssues.length) {
+    out.append(el("div", "banner warn", `${citeIssues.length} citation${citeIssues.length > 1 ? "s need" : " needs"} checking: ${[...new Set(citeIssues.map((c) => c.message))].slice(0, 3).join(" ")} The paragraphs are marked in amber; the full list is below the petition.`));
+  }
 
   const bar = el("div", "toolbar");
   const count = el("span", "grow");
@@ -829,12 +845,16 @@ function renderDraft(d, out, { onEdit, redraft, choices, original }) {
   paper.contentEditable = "true";
   paper.spellcheck = true;
   const unverified = new Set(d.ground_sources.filter((s) => s.evidence.quote && !s.evidence.found).map((s) => s.number + ". "));
-  d.paragraphs.forEach((p) => {
+  d.paragraphs.forEach((p, i) => {
     const n = el("p");
     n.dataset.style = p.style;
+    const issues = citeIssues.filter((c) => c.paragraph === i);
     if ([...unverified].some((u) => p.text.startsWith(u))) {
       n.className = "unverified";
       n.title = "This ground relies on words that are not in the FIR. Check it or delete it.";
+    } else if (issues.length) {
+      n.className = "cite-flag";
+      n.title = issues.map((c) => c.message).join("\n");
     }
     markBlanks(n, p.text);
     paper.append(n);
@@ -898,7 +918,7 @@ function renderDraft(d, out, { onEdit, redraft, choices, original }) {
     li.append(b, el("span", "", t)); ul.append(li);
   });
   chk.append(ul);
-  after.append(src, chk);
+  after.append(citationsCard(d), src, chk);
   if (d.optional_details.length) {
     const opt = card("Optional: details that would strengthen it");
     const ol = el("ol", "qs");
@@ -949,6 +969,51 @@ function feedbackCard(d, paper, original, blanks) {
   return c;
 }
 
+/* Statute checks (#11): the official heading and text from the knowledge base, or why not. */
+function officialLine(s) {
+  const o = s.official;
+  if (o && o.heading && o.status !== "not_found") {
+    return el("div", "covers", `Official heading: ${o.heading}` + (o.status === "ok" ? "" : ` · ${o.message}`));
+  }
+  if (o && o.status === "not_found") return el("div", "covers cite-bad", o.message);
+  const why = o && o.status === "not_checked" ? "this Act is not in our knowledge base yet" : "not checked";
+  return el("div", "covers", `Covers: ${s.covers} (AI's reading; ${why})`);
+}
+
+function statuteText(o) {
+  const d = el("details", "statute");
+  d.append(el("summary", "", `Read the official text of Section ${o.citation.section} ${o.citation.act}`),
+           el("div", "statute-text", o.text));
+  if (o.note) d.append(el("div", "statute-note", "Later amendment not shown above: " + o.note));
+  return d;
+}
+
+const CITE_LABELS = { ok: "Checked", not_found: "Not in our copy", wrong_code: "Wrong code", not_in_force: "Not yet in force",
+                      not_checked: "Not checked", unclear: "Act not named", judgment: "Judgment: verify" };
+
+function citationsCard(d) {
+  const c = card("Sections and judgments cited in this draft", "wide");
+  const seen = new Set();
+  const rows = d.citations.filter((x) => {
+    const k = x.citation.judgment ? x.citation.raw : `${x.citation.act}|${x.citation.section}`;
+    if (seen.has(k)) return false; seen.add(k); return true;
+  });
+  if (!rows.length) c.append(el("div", "muted", "No sections or judgments are cited in the text."));
+  rows.forEach((x) => {
+    const r = el("div", "sec-row");
+    const label = x.citation.judgment ? x.citation.raw : `${x.citation.act} ${x.citation.section}`.trim();
+    const left = el("div"); left.append(el("div", "sec", label));
+    const right = el("div");
+    const tone = x.status === "ok" ? "cite-ok" : ["not_found", "wrong_code", "not_in_force"].includes(x.status) ? "cite-bad" : "cite-warn";
+    right.append(el("span", "fit " + tone, CITE_LABELS[x.status] || x.status),
+                 el("div", "det", x.message));
+    if (x.text) right.append(statuteText(x));
+    r.append(left, right); c.append(r);
+  });
+  c.append(el("div", "muted", "Statute text: Gazette of India (BNS, BNSS) and India Code (IPC, CrPC) copies. Check the current text before filing."));
+  return c;
+}
+
 function renderAnalysis(a, out) {
   out.replaceChildren();
   out.append(el("div", "banner", `Written by AI (${a.model}). Check each point against the FIR before relying on it.`));
@@ -985,8 +1050,8 @@ function renderAnalysis(a, out) {
     const right = el("div");
     const top = el("div");
     top.append(el("span", "fit " + s.fit, labels[s.fit] || s.fit));
-    right.append(top, el("div", "covers", "Covers: " + s.covers + " (AI's general knowledge, not yet checked)"),
-                 el("div", "det", s.reason), evidence(s.evidence));
+    right.append(top, officialLine(s), el("div", "det", s.reason), evidence(s.evidence));
+    if (s.official && s.official.text) right.append(statuteText(s.official));
     r.append(left, right);
     secs.append(r);
   });
