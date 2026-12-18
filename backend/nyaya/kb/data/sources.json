@@ -4,6 +4,7 @@
     "BNS": {
       "source": "https://prsindia.org/files/bills_acts/bills_parliament/2023/The%20Bharatiya%20Nyaya%20Sanhita,%202023.pdf",
       "file_sha256": "67c92f7869420685e6cdc29b1bdde19fff91312b10241b3ed3e1163c5399600b",
+      "as_on": null,
       "sections": 358,
       "last": "358",
       "with_heading": 358,
@@ -12,6 +13,7 @@
     "BNSS": {
       "source": "https://prsindia.org/files/bills_acts/bills_parliament/2023/The%20Bharatiya%20Nagarik%20Suraksha%20Sanhita,%202023.pdf",
       "file_sha256": "5e60e2afe30d0fe7eca4f8126301146b76c86a444e690581f81eb564843517fe",
+      "as_on": null,
       "sections": 531,
       "last": "531",
       "with_heading": 531,
@@ -20,6 +22,7 @@
     "IPC": {
       "source": "https://www.iitk.ac.in/gc/pdf/IPC_186045.pdf",
       "file_sha256": "03565d4e0a4cfa4c7af8f0887c41b4b165634e5871b6cd73ff5addcb60fb3db1",
+      "as_on": null,
       "sections": 572,
       "last": "511",
       "with_heading": 572,
@@ -39,9 +42,64 @@
     "CrPC": {
       "source": "https://cdnbbsr.s3waas.gov.in/s3ec044a11654ad1e1e48352252859ff30/uploads/2023/11/2023110156.pdf",
       "file_sha256": "8ddde136bbdd3501b70d2e64607c96a762580784012d8decbeac7da7edd7c1e1",
+      "as_on": null,
       "sections": 532,
       "last": "484",
       "with_heading": 532,
+      "missing": []
+    },
+    "DP Act": {
+      "source": "https://indiacode.gov.in/server/api/core/bitstreams/62b128dc-7764-48dc-a95d-7b137fde39b3/content",
+      "file_sha256": "034a4d078ba34e0f4bf5039b46a836a8277ee2260a8a02b5f6d7d0b57e5f999f",
+      "as_on": "30th July, 2026",
+      "sections": 13,
+      "last": "10",
+      "with_heading": 13,
+      "missing": []
+    },
+    "NDPS Act": {
+      "source": "https://indiacode.gov.in/server/api/core/bitstreams/a3e9b820-d14b-4202-8ac5-bb98722a1038/content",
+      "file_sha256": "5d934c660fd082853d58e4814867a910456f3b86cd6e4f2c5c44e4f515604f30",
+      "as_on": "1st July, 2026",
+      "sections": 127,
+      "last": "83",
+      "with_heading": 127,
+      "missing": []
+    },
+    "POCSO Act": {
+      "source": "https://indiacode.gov.in/server/api/core/bitstreams/520a6c63-50ce-499d-860a-c2ed2797300a/content",
+      "file_sha256": "5a173cc87d51624663dceb588d20a468ef49505be4fa131609d5867ac7dab021",
+      "as_on": "1st July, 2026",
+      "sections": 47,
+      "last": "46",
+      "with_heading": 47,
+      "missing": []
+    },
+    "SC/ST Act": {
+      "source": "https://indiacode.gov.in/server/api/core/bitstreams/d67f4b4f-ad81-4c64-9e89-215892887fa3/content",
+      "file_sha256": "ee5a4fc8c8f5afbd0c514a7ed87ed050ba635edf54f7b5b8ad3f48ac6ec90ea4",
+      "as_on": "21st September, 2025",
+      "sections": 26,
+      "last": "23",
+      "with_heading": 26,
+      "missing": []
+    },
+    "IT Act": {
+      "source": "https://indiacode.gov.in/server/api/core/bitstreams/770a7d02-48f2-4274-bab9-10d0f48ee264/content",
+      "file_sha256": "003b3218fe399b293c73f6aef9ca52e5c1d080388c43fb0523572c1dc5f3d529",
+      "as_on": "27th June, 2025",
+      "sections": 123,
+      "last": "94",
+      "with_heading": 123,
+      "missing": []
+    },
+    "NI Act": {
+      "source": "https://indiacode.gov.in/server/api/core/bitstreams/82bf1927-5e52-4aab-a876-50552c5952cd/content",
+      "file_sha256": "ed3e9db7f37052a1bc1cd665500910c5e123de888bce0375585e9a766bf38501",
+      "as_on": null,
+      "sections": 155,
+      "last": "148",
+      "with_heading": 155,
       "missing": []
     }
   }

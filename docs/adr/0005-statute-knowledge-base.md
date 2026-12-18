@@ -22,6 +22,7 @@ The texts are small (about 2,000 sections, 450 KB compressed), change only when 
 | BNSS, 2023 | Gazette of India text (PRS mirror) | Complete: 531 sections. |
 | IPC, 1860 | India Code text as amended to 2013 (IIT Kanpur mirror) | Predates the Criminal Law (Amendment) Act, 2018. Sections 376AB, 376DA and 376DB are added from that Act's Gazette text. Section 376 carries a note of the 2018 changes, not a rewritten text. |
 | CrPC, 1973 | India Code text as amended to 2018 (government s3waas mirror) | State amendments are kept in a separate field, as printed. |
+| Dowry Prohibition, NDPS, POCSO, SC/ST (Prevention of Atrocities), IT and NI Acts | India Code, fetched through its API | Current text; the "As on" date India Code prints is recorded in `sources.json`. |
 
 - India Code itself serves its PDFs only through its web app, so mirrors on government and academic hosts were used. Each file's SHA-256 is recorded so a later rebuild can show whether a source changed.
 - An earlier Maharashtra Police copy of the IPC and CrPC was rejected. It predates 2005, so it has no 41A or 436A CrPC.
@@ -29,5 +30,5 @@ The texts are small (about 2,000 sections, 450 KB compressed), change only when 
 
 ## Consequences
 - Citations can be checked deterministically (#11): the section exists, belongs to the right Act for the case's law version, and its official heading and text can be shown beside the model's reading.
-- Special statutes (NDPS, POCSO, SC/ST, IT, NI, Dowry Prohibition, state depositor Acts) are not in the file yet (#29). Lookups for them return `None` and are shown as "not checked".
+- Six special statutes are in the file (#29). Any other Act (Arms Act, state Acts such as the Telangana depositors Act) returns `None` and is shown as "not checked".
 - A rebuild is needed after any amendment; `tests/test_kb.py` pins the section counts and key headings, so a changed source cannot slip in unnoticed.

@@ -79,7 +79,8 @@ def test_official_lookup_of_what_the_ai_names():
     assert official("BNS 318(4)", FIR).status == "ok"
     assert official("Section 999 BNS", FIR).status == "not_found"
     assert official("318(4)", FIR).citation.act == "BNS"  # Act taken from the FIR
-    assert official("Section 20 NDPS Act", FIR).status == "not_checked"
+    assert official("Section 20 NDPS Act", FIR).status == "ok"
+    assert official("Section 25 Arms Act", FIR).status == "not_checked"
     assert official("whatever", FIR) is None
 
 

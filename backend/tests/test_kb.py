@@ -20,7 +20,9 @@ def test_every_act_complete():
         assert meta[act]["missing"] == [], act
         assert meta[act]["with_heading"] == meta[act]["sections"], act
     assert {a: meta[a]["sections"] for a in meta} == {
-        "BNS": 358, "BNSS": 531, "IPC": 572, "CrPC": 532}
+        "BNS": 358, "BNSS": 531, "IPC": 572, "CrPC": 532, "DP Act": 13, "NDPS Act": 127,
+        "POCSO Act": 47, "SC/ST Act": 26, "IT Act": 123, "NI Act": 155}
+    assert meta["NDPS Act"]["as_on"]  # India Code copies say how current they are
 
 
 def test_text_is_clean():
@@ -45,6 +47,16 @@ def test_text_is_clean():
     ("IPC", "304B", "Dowry death"),
     ("IPC", "10", "“Man”. “Woman”"),
     ("BNSS", "279", "Non-appearance or death of complainant"),  # repaired heading
+    ("DP Act", "3", "Penalty for giving or taking dowry"),
+    ("NDPS Act", "37", "Offences to be cognizable and non-bailable"),
+    ("POCSO Act", "4", "Punishment for penetrative sexual assault"),
+    ("SC/ST Act", "18", ("Section 438 of the Code not to apply to persons committing an offence "
+                         "under the Act")),
+    ("SC/ST Act", "18A", "No enquiry or approval required"),
+    ("IT Act", "66", "Computer related offences"),
+    ("NI Act", "138", "Dishonour of cheque for insufficiency, etc., of funds in the account"),
+    ("NI Act", "148", ("Power of Appellate Court to order payment pending appeal against "
+                       "conviction")),
 ])
 def test_headings(act, sec, heading):
     assert store.section(act, sec).heading == heading
@@ -66,7 +78,8 @@ def test_sub_section_text():
 
 def test_not_in_our_copy():
     assert store.section("BNS", "999") is None
-    assert store.section("NDPS Act", "20") is None  # special statutes are not loaded yet
+    assert store.section("Arms Act", "25") is None  # Acts not in the knowledge base
+    assert store.section("NDPS Act", "99") is None
     assert not store.exists("IPC", "512")
     assert store.exists("Cr.P.C.", "41A")
 
@@ -74,7 +87,10 @@ def test_not_in_our_copy():
 @pytest.mark.parametrize("written,name", [
     ("BNS", "BNS"), ("bnss", "BNSS"), ("Cr.P.C.", "CrPC"), ("CrPC", "CrPC"),
     ("IPC, 1860", "IPC"), ("Indian Penal Code", "IPC"),
-    ("Code of Criminal Procedure, 1973", "CrPC"), ("NDPS Act", None),
+    ("Code of Criminal Procedure, 1973", "CrPC"), ("Arms Act", None),
+    ("NDPS Act", "NDPS Act"), ("D.P. Act", "DP Act"), ("Dowry Prohibition Act, 1961", "DP Act"),
+    ("SC/ST (PoA) Act", "SC/ST Act"), ("N.I. Act", "NI Act"), ("POCSO Act", "POCSO Act"),
+    ("Scheduled Castes and the Scheduled Tribes (Prevention of Atrocities) Act, 1989", "SC/ST Act"),
 ])
 def test_act_names(written, name):
     assert store.act_name(written) == name
@@ -101,6 +117,10 @@ def test_repealed_rows_are_marked():
     for sec in ("161", "165A", "56"):
         p = store.section("IPC", sec)
         assert "Rep" in p.text, sec
+    # Omitted, with a footnote digit printed against the number ("266A.").
+    p = store.section("IT Act", "66A")
+    assert "Omitted" in p.text and "offensive messages" in p.heading
+    assert "66A" not in store.section("IT Act", "66").text
 
 
 def test_state_amendments_kept_apart():

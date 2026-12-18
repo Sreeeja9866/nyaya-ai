@@ -47,6 +47,7 @@ class Section:
     in_force_from: str = ""  # ISO date when known; empty = in force before our copy's date
 
 
+_IC = "https://indiacode.gov.in/server/api/core/bitstreams/"
 SOURCES = {
     "BNS": ("bns.pdf", "gazette", ("https://prsindia.org/files/bills_acts/bills_parliament/2023/"
                                    "The%20Bharatiya%20Nyaya%20Sanhita,%202023.pdf")),
@@ -56,8 +57,17 @@ SOURCES = {
     "IPC": ("ipc.pdf", "india_code", "https://www.iitk.ac.in/gc/pdf/IPC_186045.pdf"),
     "CrPC": ("crpc.pdf", "india_code", ("https://cdnbbsr.s3waas.gov.in/s3ec044a11654ad1e1e4835"
                                         "2252859ff30/uploads/2023/11/2023110156.pdf")),
+    # Special statutes (#29), from India Code itself (current text, "As on" date recorded).
+    "DP Act": ("dp.pdf", "india_code", _IC + "62b128dc-7764-48dc-a95d-7b137fde39b3/content"),
+    "NDPS Act": ("ndps.pdf", "india_code", _IC + "a3e9b820-d14b-4202-8ac5-bb98722a1038/content"),
+    "POCSO Act": ("pocso.pdf", "india_code", _IC + "520a6c63-50ce-499d-860a-c2ed2797300a/content"),
+    "SC/ST Act": ("scst.pdf", "india_code", _IC + "d67f4b4f-ad81-4c64-9e89-215892887fa3/content"),
+    "IT Act": ("it.pdf", "india_code", _IC + "770a7d02-48f2-4274-bab9-10d0f48ee264/content"),
+    "NI Act": ("ni.pdf", "india_code", _IC + "82bf1927-5e52-4aab-a876-50552c5952cd/content"),
 }
-EXPECTED_LAST = {"BNS": "358", "BNSS": "531", "IPC": "511", "CrPC": "484"}
+EXPECTED_LAST = {"BNS": "358", "BNSS": "531", "IPC": "511", "CrPC": "484", "DP Act": "10",
+                 "NDPS Act": "83", "POCSO Act": "46", "SC/ST Act": "23", "IT Act": "94",
+                 "NI Act": "148"}
 # Both Sanhitas came into force on 1 July 2024 (the resolver's cutover date).
 IN_FORCE = {"BNS": "2024-07-01", "BNSS": "2024-07-01"}
 
@@ -242,17 +252,18 @@ def _india_code_text(path: Path) -> str:
     return "\n".join(pages)
 
 
-_IC_START = r"(?m)^[ \t]*(?:\d{1,3}\[)?[ \t]*(NUM) ?\.DOT[ \t]*(?=[A-Z“‘\"\[])"
+_IC_START = r"(?m)^[ \t]*(?:\d{1,3} ?\[)?[ \t]*(NUM) ?\.DOT[ \t]*(?=[A-Z“‘\"\[])"
 
 
 def _ic_start(num: str, dot: str = "") -> re.Pattern:
     return re.compile(_IC_START.replace("NUM", num).replace("DOT", dot))
 # A heading is one line or two, ends ".—", and never runs into a new sentence or entry.
-_IC_HEAD = re.compile(r"((?:(?!\.\s+[A-Z0-9(])(?!\n\s*\d{1,3}[A-Z]{0,3}\.)[\s\S]){2,300}?)\.?\s*—")
+# Most copies end a heading with an em dash; some (the IT Act) with an en dash.
+_IC_HEAD = re.compile(r"((?:(?!\.\s+[A-Z0-9(])(?!\n\s*\d{1,3}[A-Z]{0,3}\.)[\s\S]){2,300}?)\.?\s*[—–]")
 # Second pass only: a heading of two sentences ("Fine leviable within six years…. Death not to
 # discharge property from liability.—").
-_IC_HEAD_LOOSE = re.compile(r"((?:(?!\n\s*\d{1,3}[A-Z]{0,3}\.)[\s\S]){2,300}?)\.?\s*—")
-_IC_REPEALED = re.compile(r"\[([^\]]{3,300})\]\s*((?:Rep\.|Repealed|Omitted)[^\n]*)")
+_IC_HEAD_LOOSE = re.compile(r"((?:(?!\n\s*\d{1,3}[A-Z]{0,3}\.)[\s\S]){2,300}?)\.?\s*[—–]")
+_IC_REPEALED = re.compile(r"\[([^\]]{3,300})\]\s*[—–-]?\s*((?:Rep\.|Repealed|Omitted)[^\n]*)")
 _IC_RANGE = re.compile(r"(?m)^[ \t]*(\d{1,3}) to (\d{1,3})([A-Z]?)\.\s*((?:Rep\.|Omitted)[^\n]*)")
 _SCHEDULE = re.compile(r"(?m)^\s*THE (?:FIRST )?SCHEDULE\s*$")
 
@@ -264,7 +275,13 @@ def _india_code(path: Path, act: str) -> list[Section]:
     for m in _ic_start(r"\d{1,3}[A-Z]{0,3}").finditer(text):
         num = m.group(1)
         if not _next_ok(prev, num):
-            continue
+            # A footnote digit can sit against the number with no bracket ("266A." is note 2
+            # on section 66A); accept the number without it if that fits the sequence.
+            num = next((num[i:] for i in (1, 2) if prev and len(num) > i
+                        and num[i] in "123456789" and _next_ok(prev, num[i:])
+                        and _num(num[i:])[0] - _num(prev)[0] in (0, 1)), None)
+            if num is None:
+                continue
         found = _ic_heading(text, m.end())
         if found:
             hits.append((num, m.start(), *found))
@@ -315,12 +332,13 @@ def _ic_fill_gaps(text: str, hits: list[tuple[str, int, int, str]]) -> list:
     return out
 
 
-_TRAILING = re.compile(r"\n\s*(?:\[?CHAPTER [IVXLC]+[A-Z]?|[A-Z]\.—[A-Z ,]+|Of [A-Za-z ,’'-]+)\s*$")
+_TRAILING = re.compile(r"\n\s*(?:\[?CHAPTER ?[IVXLC\d]+[A-Z]?|[A-Z]\.—[A-Z ,]+|Of [A-Za-z ,’'-]+)\s*$")
 
 
 def _ic_clean(s: str) -> str:
     s = re.sub(r"(?<![\w(])\d{1,3}(?=\[|\*)", "", s)  # footnote numbers
-    s = re.split(r"\n\s*\[?CHAPTER [IVXLC]+[A-Z]?[ \t\d]*\n", s)[0]  # the next chapter's title
+    s = re.sub(r"(?m)^\d{1,3} (?=\[)", "", s)  # "1 [148. …" in some copies
+    s = re.split(r"\n\s*\[?CHAPTER ?[IVXLC\d]+[A-Z]?[ \t\d]*\n", s)[0]  # the next chapter's title
     while (t := _TRAILING.search(s)):
         s = s[:t.start()]
     return _paragraphs(s)
@@ -373,6 +391,13 @@ def _repair_headings(path: Path, act: str, secs: list[Section]) -> list[Section]
     return [replace(s, heading=fixes[s.section]) if s.section in fixes else s for s in secs]
 
 
+def _as_on(path: Path) -> str | None:
+    """The date India Code says its text is current to ("[As on the 27th June, 2025]")."""
+    first = PdfReader(str(path)).pages[0].extract_text() or ""
+    m = re.search(r"\[As on (?:the )?([^\]]{6,40})\]", first)
+    return m.group(1).strip() if m else None
+
+
 def _amend_ipc(secs: list[Section]) -> list[Section]:
     """Add the 2018 sections after the ones they follow and note the change to 376."""
     after = {"376A": "376AB", "376D": "376DA"}
@@ -407,6 +432,7 @@ def build(folder: Path) -> dict:
         all_secs += secs
         meta["acts"][act] = {
             "source": url, "file_sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+            "as_on": _as_on(path) if kind == "india_code" else None,
             "sections": len(secs), "last": secs[-1].section if secs else None,
             "with_heading": sum(1 for s in secs if s.heading),
             "missing": gaps(secs),

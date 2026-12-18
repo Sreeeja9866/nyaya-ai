@@ -8,9 +8,10 @@ Finds the statutory and judgment citations in a piece of text and checks each on
 - it was in force on the date of the offence, where the date it came into force is known.
 
 Nothing is ever reported as "does not exist": a section we cannot find is "not found in our
-copy of the Act", because the copies have known limits (ADR 0005). Sections of other Acts
-(NDPS, POCSO and so on) are "not checked" until those Acts are added (#29). Judgments are
-always flagged: no list of checked judgments exists yet (#15).
+copy of the Act", because the copies have known limits (ADR 0005). The special statutes in
+the knowledge base (Dowry Prohibition, NDPS, POCSO, SC/ST, IT, NI) are checked the same way;
+sections of any other Act are "not checked". Judgments are always flagged: no list of
+checked judgments exists yet (#15).
 """
 from __future__ import annotations
 
@@ -32,7 +33,7 @@ CODE_START = {"BNS": "2024-07-01", "BNSS": "2024-07-01"}
 
 # ---------------------------------------------------------------- finding citations
 
-_OTHER_ACT = r"(?-i:(?:[A-Z][\w./&()-]*\s+){1,7}A(?:ct|CT)(?:,?\s*\d{4})?)"
+_OTHER_ACT = r"(?-i:(?:[A-Z(][\w./&()-]*\s+){1,7}A(?:ct|CT)(?:,?\s*\d{4})?)"
 _CODES = r"(?:BNSS|BNS|IPC|Cr\.?P\.?C\.?)"
 _ACT = (
     r"(?:the\s+)?(?:"

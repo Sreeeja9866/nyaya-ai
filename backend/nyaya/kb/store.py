@@ -1,4 +1,6 @@
-"""Statute knowledge base (#9): official section text for BNS, BNSS, IPC and CrPC.
+"""Statute knowledge base (#9, #29): official section text for BNS, BNSS, IPC and CrPC, and
+for the special statutes most often seen with bail (Dowry Prohibition, NDPS, POCSO, SC/ST,
+IT and NI Acts).
 
 Built offline by nyaya.kb.build from public copies of the Acts and shipped with the package
 (nyaya/kb/data/statutes.jsonl.gz). Two ways in, both deterministic:
@@ -19,13 +21,25 @@ from dataclasses import dataclass
 from functools import cache
 from importlib.resources import files
 
-ACTS = ("BNS", "BNSS", "IPC", "CrPC")
+CODES = ("BNS", "BNSS", "IPC", "CrPC")
+SPECIAL = ("DP Act", "NDPS Act", "POCSO Act", "SC/ST Act", "IT Act", "NI Act")
+ACTS = CODES + SPECIAL
 _ALIASES = {
     "bns": "BNS", "bharatiya nyaya sanhita": "BNS",
     "bnss": "BNSS", "bharatiya nagarik suraksha sanhita": "BNSS",
     "ipc": "IPC", "indian penal code": "IPC",
     "crpc": "CrPC", "cr.p.c": "CrPC", "code of criminal procedure": "CrPC",
 }
+# Special statutes are written many ways in FIRs ("D.P. Act", "SC/ST (PoA) Act", "N.I. Act").
+_PATTERNS = [
+    (r"^(?:the )?dowry prohibition act$|^d\.?\s?p\.?\s?act$", "DP Act"),
+    (r"^(?:the )?narcotic drugs and psychotropic substances act$|^n\.?\s?d\.?\s?p\.?\s?s\.?\s?act$",
+     "NDPS Act"),
+    (r"^(?:the )?protection of children from sexual offences act$|^pocso act$", "POCSO Act"),
+    (r"scheduled castes and (?:the )?scheduled tribes|^sc\s?(?:/|&|and)\s?st\b.*act$", "SC/ST Act"),
+    (r"^(?:the )?information technology act$|^i\.?\s?t\.?\s?act$", "IT Act"),
+    (r"^(?:the )?negotiable instruments act$|^n\.?\s?i\.?\s?act$", "NI Act"),
+]
 
 
 @dataclass(frozen=True)
@@ -51,6 +65,9 @@ def act_name(act: str) -> str | None:
     key = re.sub(r"\s*,?\s*(18|19|20)\d\d$", "", key)
     if key in _ALIASES:
         return _ALIASES[key]
+    for pattern, name in _PATTERNS:
+        if re.search(pattern, key):
+            return name
     return next((a for a in ACTS if a.lower() == key.replace(".", "")), None)
 
 
